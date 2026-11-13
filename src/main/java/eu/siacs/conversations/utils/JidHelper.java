@@ -40,12 +40,13 @@ public class JidHelper {
     private static final List<String> LOCAL_PART_BLACKLIST = Arrays.asList("xmpp", "jabber", "me");
 
     public static String localPartOrFallback(Jid jid) {
-        if (LOCAL_PART_BLACKLIST.contains(jid.getLocal().toLowerCase(Locale.ENGLISH))) {
+        final String local = jid.getLocal();
+        if (local == null || LOCAL_PART_BLACKLIST.contains(local.toLowerCase(Locale.ENGLISH))) {
             final String domain = jid.getDomain().toString();
             final int index = domain.indexOf('.');
             return index > 1 ? domain.substring(0, index) : domain;
         } else {
-            return jid.getLocal();
+            return local;
         }
     }
 
