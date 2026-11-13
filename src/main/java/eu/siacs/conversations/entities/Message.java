@@ -733,7 +733,7 @@ public class Message extends AbstractEntity
     }
 
     public void setThread(Element thread) {
-        payloads.removeIf(el -> el.getName().equals("thread") && el.getNamespace().equals("jabber:client"));
+        payloads.removeIf(el -> "thread".equals(el.getName()) && "jabber:client".equals(el.getNamespace()));
         addPayload(thread);
     }
 
