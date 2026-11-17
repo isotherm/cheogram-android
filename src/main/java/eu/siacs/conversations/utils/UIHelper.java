@@ -40,6 +40,7 @@ import eu.siacs.conversations.Config;
 import eu.siacs.conversations.R;
 import eu.siacs.conversations.crypto.axolotl.AxolotlService;
 import eu.siacs.conversations.entities.Account;
+import eu.siacs.conversations.entities.Contact;
 import eu.siacs.conversations.entities.Conversation;
 import eu.siacs.conversations.entities.Conversational;
 import eu.siacs.conversations.entities.Message;
@@ -552,6 +553,10 @@ public class UIHelper {
                     return getDisplayedMucCounterpart(message.getCounterpart());
                 }
             } else {
+                final Contact contact = message.getContact();
+                if (contact != null) {
+                    return contact.getDisplayName();
+                }
                 return conversation.getContact().getDisplayName();
             }
         } else {
