@@ -55,6 +55,8 @@ public class InbandBytestreamsTransport implements Transport {
 
     private final AtomicBoolean isReceiving = new AtomicBoolean(false);
 
+    private volatile OutputStream sendingOutputStream;
+
     public InbandBytestreamsTransport(
             final XmppConnection xmppConnection, final Jid with, final boolean initiator) {
         this(xmppConnection, with, initiator, UUID.randomUUID().toString(), DEFAULT_BLOCK_SIZE);
@@ -197,7 +199,17 @@ public class InbandBytestreamsTransport implements Transport {
     public OutputStream getOutputStream() throws IOException {
         final var outputStream = new PipedOutputStream();
         this.pipedInputStream.connect(outputStream);
+        this.sendingOutputStream = outputStream;
         return outputStream;
+    }
+
+    @Override
+    public void finishSending() {
+        final var outputStream = this.sendingOutputStream;
+        if (outputStream != null) {
+            closeQuietly(outputStream);
+            this.sendingOutputStream = null;
+        }
     }
 
     @Override
@@ -264,6 +276,9 @@ public class InbandBytestreamsTransport implements Transport {
                     final int count = this.inputStream.read(buffer);
                     if (count < 0) {
                         Log.d(Config.LOGTAG, "block sender reached EOF");
+                        if (isSending.get()) {
+                            sendClose();
+                        }
                         return;
                     }
                     this.semaphore.acquire();
@@ -301,6 +316,14 @@ public class InbandBytestreamsTransport implements Transport {
                         }
                         semaphore.release();
                     });
+        }
+
+        private void sendClose() {
+            final var iqPacket = new Iq(Iq.Type.SET);
+            iqPacket.setTo(with);
+            final var close = iqPacket.addChild("close", Namespace.IBB);
+            close.setAttribute("sid", this.streamId);
+            this.xmppConnection.sendIqPacket(iqPacket, null);
         }
 
         @Override

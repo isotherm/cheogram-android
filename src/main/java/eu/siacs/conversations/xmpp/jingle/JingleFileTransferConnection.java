@@ -909,6 +909,10 @@ public class JingleFileTransferConnection extends AbstractJingleConnection
     private void onFileTransmissionComplete(final List<FileTransferDescription.Hash> hashes) {
         // TODO if we ever support receiving files this should become isSending(); isReceiving()
         if (isInitiator()) {
+            final var transport = this.transport;
+            if (transport != null) {
+                transport.finishSending();
+            }
             sendSessionInfoChecksum(hashes);
         } else {
             Log.d(Config.LOGTAG, "file transfer complete " + hashes);

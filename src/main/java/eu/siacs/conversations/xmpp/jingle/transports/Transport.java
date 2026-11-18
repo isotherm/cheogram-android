@@ -22,6 +22,8 @@ public interface Transport {
 
     default void readyToSentAdditionalCandidates() {}
 
+    default void finishSending() {}
+
     void terminate();
 
     void setTransportCallback(final Callback callback);
