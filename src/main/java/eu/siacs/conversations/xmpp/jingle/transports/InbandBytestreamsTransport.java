@@ -33,7 +33,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class InbandBytestreamsTransport implements Transport {
 
-    private static final int DEFAULT_BLOCK_SIZE = 8192;
+    private static final int MAX_ENCODED_BLOCK_SIZE = 30 * 1024 - 4;
+    private static final int DEFAULT_BLOCK_SIZE = (MAX_ENCODED_BLOCK_SIZE / 4) * 3;
 
     private final PipedInputStream pipedInputStream = new PipedInputStream(DEFAULT_BLOCK_SIZE);
     private final PipedOutputStream pipedOutputStream = new PipedOutputStream();
