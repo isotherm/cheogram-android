@@ -238,8 +238,9 @@ public class Account extends AbstractEntity implements AvatarService.Avatar {
     }
 
     public boolean httpUploadAvailable() {
-        return isOptionSet(OPTION_HTTP_UPLOAD_AVAILABLE)
-                || xmppConnection.getManager(HttpUploadManager.class).isAvailableForSize(0);
+        return Config.ENABLE_HTTP_UPLOAD
+                && (isOptionSet(OPTION_HTTP_UPLOAD_AVAILABLE)
+                        || xmppConnection.getManager(HttpUploadManager.class).isAvailableForSize(0));
     }
 
     public String getDisplayName() {
