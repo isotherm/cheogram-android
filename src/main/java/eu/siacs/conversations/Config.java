@@ -116,6 +116,7 @@ public final class Config {
             false; // disables STUN/TURN and Proxy65 look up (useful to debug IBB fallback)
     public static final boolean USE_DIRECT_JINGLE_CANDIDATES = true;
     public static final boolean USE_JINGLE_MESSAGE_INIT = true;
+    public static final boolean FORCE_JINGLE_IBB = false;
 
     public static final boolean ENABLE_CAPS_CACHE = true;
 
