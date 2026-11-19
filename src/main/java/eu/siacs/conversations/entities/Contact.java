@@ -199,7 +199,11 @@ public class Contact implements ListItem, Blockable, MucOptions.IdentifiableUser
             return this.serverName;
         }
 
-        final var bookmark = account.getXmppConnection().getManager(BookmarkManager.class).getBookmark(jid);
+        final var connection = account.getXmppConnection();
+        final var bookmark =
+                connection == null
+                        ? null
+                        : connection.getManager(BookmarkManager.class).getBookmark(jid);
         if (bookmark != null) {
             return bookmark.getDisplayName();
         } else if (!TextUtils.isEmpty(this.presenceName) && mutualPresenceSubscription()) {

@@ -62,6 +62,20 @@ public class ConversationTest {
     }
 
     @Test
+    public void storedTagsWorkWithoutLiveConnection() {
+        final var tags =
+                java.util.Arrays.asList(
+                        new ListItem.Tag("family"), new ListItem.Tag("news"));
+        Assert.assertTrue(withOccupantId.setTags(tags));
+        final var stored = withOccupantId.getTags();
+        Assert.assertEquals(2, stored.size());
+        Assert.assertTrue(stored.contains(new ListItem.Tag("family")));
+        Assert.assertTrue(stored.contains(new ListItem.Tag("news")));
+        Assert.assertTrue(withOccupantId.setTags(java.util.Collections.emptyList()));
+        Assert.assertTrue(withOccupantId.getTags().isEmpty());
+    }
+
+    @Test
     public void threadDisplayUsesWebxdcNameBeforeFileName() {
         final var message = new Message(
             withoutOccupantId,

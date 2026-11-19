@@ -47,8 +47,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -74,13 +76,16 @@ import eu.siacs.conversations.utils.BackupFileHeader;
 import eu.siacs.conversations.utils.Compatibility;
 import eu.siacs.conversations.xml.Element;
 import eu.siacs.conversations.xmpp.Jid;
-import eu.siacs.conversations.xmpp.manager.BookmarkManager;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public class ExportBackupService extends Worker {
 
     private static final int NOTIFICATION_ID = 19;
     private static final int PAGE_SIZE = 20;
     private static final int BACKUP_CREATED_NOTIFICATION_ID = 23;
+    private static final int BACKUP_FAILED_NOTIFICATION_ID = 24;
     private static final int PENDING_INTENT_FLAGS =
             s()
                     ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
@@ -120,8 +125,9 @@ public class ExportBackupService extends Worker {
         final List<File> files;
         try {
             files = export();
-        } catch (final IOException | PGPException e) {
+        } catch (final IOException | PGPException | RuntimeException e) {
             Log.d(Config.LOGTAG, "could not create backup", e);
+            notifyFailure();
             return Result.failure();
         } finally {
             getApplicationContext()
@@ -491,6 +497,8 @@ public class ExportBackupService extends Worker {
             writer.write(user.startTag().toString());
             writer.write("\n");
 
+            final SQLiteDatabase db = database.getReadableDatabase();
+
             Element roster = new Element("query", "jabber:iq:roster");
             if (!"".equals(account.getRosterVersion())) roster.setAttribute("ver", account.getRosterVersion());
             for (final var contact : database.readRoster(account).values()) {
@@ -498,17 +506,7 @@ public class ExportBackupService extends Worker {
             }
             writer.write(roster.toString());
 
-            final var bookmarks = new Element("pubsub", "http://jabber.org/protocol/pubsub#owner");
-            final var bookmarksItems = new Element("items").setAttribute("node", "urn:xmpp:bookmarks:1");
-            final var accountBookmarks = account.getXmppConnection().getManager(BookmarkManager.class);
-            for (final var bookmark : accountBookmarks.getBookmarks()) {
-                 final var bitem = eu.siacs.conversations.xmpp.manager.NativeBookmarkManager.bookmarkToItem(bookmark);
-                 final var item = new Element("item").setAttribute("id", bookmark.getAddress().toString());
-                 item.addChild(bitem);
-                 bookmarksItems.addChild(item);
-            }
-            bookmarks.addChild(bookmarksItems);
-            writer.write(bookmarks.toString());
+            exportChannels(db, account, writer);
 
             if (account.getDisplayName() != null && !"".equals(account.getDisplayName())) {
                 Element nickname = new Element("pubsub", "http://jabber.org/protocol/pubsub#owner");
@@ -550,7 +548,6 @@ public class ExportBackupService extends Worker {
                 }
             }
 
-            SQLiteDatabase db = database.getReadableDatabase();
             final int totalMessages = messageCount(db, account);
             Log.d(
                     Config.LOGTAG,
@@ -578,6 +575,110 @@ public class ExportBackupService extends Worker {
             count++;
         }
         return files;
+    }
+
+    private void exportChannels(
+            final SQLiteDatabase db, final Account account, final PrintWriter writer) {
+        final var bookmarks = new Element("pubsub", "http://jabber.org/protocol/pubsub#owner");
+        final var bookmarksItems =
+                new Element("items").setAttribute("node", "urn:xmpp:bookmarks:1");
+        final Set<Jid> exported = new HashSet<>();
+        try (final Cursor conversations =
+                db.rawQuery(
+                        "select contactJid, name, attributes from conversations where"
+                                + " accountUuid=? and mode=? and status=?",
+                        new String[] {
+                            account.getUuid(),
+                            String.valueOf(Conversation.MODE_MULTI),
+                            String.valueOf(Conversation.STATUS_AVAILABLE)
+                        })) {
+            while (conversations.moveToNext()) {
+                final Jid address =
+                        Jid.Invalid.getNullForInvalid(Jid.ofOrInvalid(conversations.getString(0)));
+                if (address == null) {
+                    continue;
+                }
+                final Jid bareAddress = address.asBareJid();
+                if (!exported.add(bareAddress)) {
+                    continue;
+                }
+                addChannelItem(
+                        bookmarksItems,
+                        bareAddress,
+                        conversations.getString(1),
+                        parseAttributes(conversations.getString(2)));
+            }
+        }
+        bookmarks.addChild(bookmarksItems);
+        writer.write(bookmarks.toString());
+    }
+
+    private static void addChannelItem(
+            final Element items,
+            final Jid address,
+            final String name,
+            final JSONObject attributes) {
+        final var conference = new Element("conference", "urn:xmpp:bookmarks:1");
+        conference.setAttribute("autojoin", true);
+        if (name != null && !name.trim().isEmpty()) {
+            conference.setAttribute("name", name.trim());
+        }
+        final String nick = attributes.optString("mucNick", null);
+        if (nick != null && !nick.trim().isEmpty()) {
+            conference.addChild(
+                    new Element("nick", "urn:xmpp:bookmarks:1").setContent(nick.trim()));
+        }
+        final String password = attributes.optString(Conversation.ATTRIBUTE_MUC_PASSWORD, null);
+        if (password != null && !password.isEmpty()) {
+            conference.addChild(
+                    new Element("password", "urn:xmpp:bookmarks:1").setContent(password));
+        }
+        final JSONArray tags =
+                attributes.optJSONArray(Conversation.ATTRIBUTE_BOOKMARK_TAGS);
+        if (tags != null && tags.length() > 0) {
+            final var extensions = new Element("extensions", "urn:xmpp:bookmarks:1");
+            for (int i = 0; i < tags.length(); ++i) {
+                final String tag = tags.optString(i, null);
+                if (tag != null && !tag.trim().isEmpty()) {
+                    extensions.addChild(
+                            new Element("group", "jabber:iq:roster").setContent(tag.trim()));
+                }
+            }
+            if (!extensions.getChildren().isEmpty()) {
+                conference.addChild(extensions);
+            }
+        }
+        final var item = new Element("item").setAttribute("id", address.toString());
+        item.addChild(conference);
+        items.addChild(item);
+    }
+
+    private static JSONObject parseAttributes(final String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return new JSONObject();
+        }
+        try {
+            return new JSONObject(raw);
+        } catch (final JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    private void notifyFailure() {
+        final var context = getApplicationContext();
+        final var builder = new NotificationCompat.Builder(context, "backup");
+        builder.setContentTitle(context.getString(R.string.notification_backup_failed_title))
+                .setContentText(context.getString(R.string.notification_backup_failed_subtitle))
+                .setStyle(
+                        new NotificationCompat.BigTextStyle()
+                                .bigText(
+                                        context.getString(
+                                                R.string.notification_backup_failed_subtitle)))
+                .setAutoCancel(true)
+                .setSmallIcon(R.drawable.ic_archive_24dp)
+                .setLocalOnly(true);
+        final var notificationManager = context.getSystemService(NotificationManager.class);
+        notificationManager.notify(BACKUP_FAILED_NOTIFICATION_ID, builder.build());
     }
 
     private void notifySuccess(final List<File> files) {

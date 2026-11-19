@@ -236,7 +236,8 @@ public class Conversation extends AbstractEntity
     public static final String ATTRIBUTE_FORMERLY_PRIVATE_NON_ANONYMOUS =
             "formerly_private_non_anonymous";
     public static final String ATTRIBUTE_PINNED_ON_TOP = "pinned_on_top";
-    static final String ATTRIBUTE_MUC_PASSWORD = "muc_password";
+    public static final String ATTRIBUTE_MUC_PASSWORD = "muc_password";
+    public static final String ATTRIBUTE_BOOKMARK_TAGS = "bookmark_tags";
     static final String ATTRIBUTE_CAPS2_HASH = "muc_caps2_hash";
     private static final String ATTRIBUTE_NEXT_MESSAGE = "next_message";
     private static final String ATTRIBUTE_NEXT_MESSAGE_TIMESTAMP = "next_message_timestamp";
@@ -1129,10 +1130,47 @@ public class Conversation extends AbstractEntity
 
     public Collection<Tag> getTags() {
         if (getMode() == MODE_MULTI) {
-            if (getBookmark() == null) return new ArrayList<>();
-            return getBookmark().getTags();
+            final var bookmark = getBookmark();
+            return bookmark == null ? getStoredTags() : bookmark.getTags();
         } else {
             return getContact().getTags();
+        }
+    }
+
+    public boolean setTags(final Collection<Tag> tags) {
+        synchronized (this.attributes) {
+            try {
+                if (tags == null || tags.isEmpty()) {
+                    return this.attributes.remove(ATTRIBUTE_BOOKMARK_TAGS) != null;
+                }
+                final JSONArray array = new JSONArray();
+                for (final Tag tag : tags) {
+                    array.put(tag.getName());
+                }
+                final String previous = this.attributes.optString(ATTRIBUTE_BOOKMARK_TAGS, null);
+                this.attributes.put(ATTRIBUTE_BOOKMARK_TAGS, array);
+                return !array.toString().equals(previous);
+            } catch (final JSONException e) {
+                return false;
+            }
+        }
+    }
+
+    public Collection<Tag> getStoredTags() {
+        synchronized (this.attributes) {
+            final JSONArray array = this.attributes.optJSONArray(ATTRIBUTE_BOOKMARK_TAGS);
+            if (array == null) {
+                return Collections.emptyList();
+            }
+            final List<Tag> tags = new ArrayList<>();
+            for (int i = 0; i < array.length(); ++i) {
+                try {
+                    tags.add(new Tag(array.getString(i)));
+                } catch (final JSONException e) {
+                    // ignore malformed tag
+                }
+            }
+            return tags;
         }
     }
 
@@ -1349,10 +1387,11 @@ public class Conversation extends AbstractEntity
     }
 
     public Bookmark getBookmark() {
-        return this.account
-                .getXmppConnection()
-                .getManager(BookmarkManager.class)
-                .getBookmark(this.contactJid);
+        final var connection = this.account.getXmppConnection();
+        if (connection == null) {
+            return null;
+        }
+        return connection.getManager(BookmarkManager.class).getBookmark(this.contactJid);
     }
 
     public Message findDuplicateMessage(Message message) {

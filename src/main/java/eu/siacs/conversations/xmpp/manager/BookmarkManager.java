@@ -11,6 +11,7 @@ import com.google.common.util.concurrent.MoreExecutors;
 import eu.siacs.conversations.Config;
 import eu.siacs.conversations.entities.Account;
 import eu.siacs.conversations.entities.Conversation;
+import eu.siacs.conversations.entities.ListItem;
 import eu.siacs.conversations.entities.MucOptions;
 import eu.siacs.conversations.services.XmppConnectionService;
 import eu.siacs.conversations.xmpp.Jid;
@@ -18,6 +19,7 @@ import eu.siacs.conversations.xmpp.XmppConnection;
 import im.conversations.android.model.Bookmark;
 import im.conversations.android.model.ImmutableBookmark;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -186,6 +188,7 @@ public class BookmarkManager extends AbstractManager {
             this.service.findOrCreateConversation(
                     getAccount(), bookmark.getFullAddress(), true, true, false);
         }
+        updateConversationTags(bookmark.getAddress(), bookmark.getTags());
     }
 
     public Collection<Bookmark> getBookmarks() {
@@ -199,23 +202,59 @@ public class BookmarkManager extends AbstractManager {
             this.bookmarks.clear();
             this.bookmarks.putAll(bookmarks);
         }
+        syncConversationTags();
     }
 
     public void putBookmark(final Bookmark bookmark) {
         synchronized (this.bookmarks) {
             this.bookmarks.put(bookmark.getAddress(), bookmark);
         }
+        updateConversationTags(bookmark.getAddress(), bookmark.getTags());
     }
 
     public void removeBookmark(final Bookmark bookmark) {
         synchronized (this.bookmarks) {
             this.bookmarks.remove(bookmark.getAddress());
         }
+        updateConversationTags(bookmark.getAddress(), Collections.emptyList());
     }
 
     public void removeBookmark(Jid jid) {
         synchronized (this.bookmarks) {
             this.bookmarks.remove(jid);
+        }
+        updateConversationTags(jid, Collections.emptyList());
+    }
+
+    private void syncConversationTags() {
+        final Map<Jid, Bookmark> byAddress = new HashMap<>();
+        for (final Bookmark bookmark : getBookmarks()) {
+            final Jid address = bookmark.getAddress();
+            if (address != null) {
+                byAddress.put(address.asBareJid(), bookmark);
+            }
+        }
+        for (final Conversation conversation : service.getConversations()) {
+            if (conversation.getAccount() != getAccount()
+                    || conversation.getMode() != Conversation.MODE_MULTI) {
+                continue;
+            }
+            final Bookmark bookmark = byAddress.get(conversation.getAddress().asBareJid());
+            final Collection<ListItem.Tag> tags =
+                    bookmark == null ? Collections.emptyList() : bookmark.getTags();
+            if (conversation.setTags(tags)) {
+                service.updateConversation(conversation);
+            }
+        }
+    }
+
+    private void updateConversationTags(final Jid address, final Collection<ListItem.Tag> tags) {
+        if (address == null) {
+            return;
+        }
+        final Conversation conversation = service.find(getAccount(), address);
+        if (conversation != null && conversation.setTags(tags)) {
+            service.updateConversation(conversation);
         }
     }
 

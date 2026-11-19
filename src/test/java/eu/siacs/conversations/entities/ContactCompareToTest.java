@@ -48,6 +48,19 @@ public class ContactCompareToTest {
     }
 
     @Test
+    public void testDisplayNameWithoutLiveConnection() {
+        final var account = mock(Account.class);
+        when(account.getJid()).thenReturn(ACCOUNT_JID);
+        final var contact = new Contact(
+            null, null, null, null,
+            Jid.of("alice@example.com"), 0, null, null,
+            null, null, null, null, null
+        );
+        contact.setAccount(account);
+        Assert.assertEquals("alice", contact.getDisplayName());
+    }
+
+    @Test
     public void testSortContactsWithCaseVariantNames() {
         final var items = new ArrayList<ListItem>();
         for (int i = 0; i < 32; i++) {
