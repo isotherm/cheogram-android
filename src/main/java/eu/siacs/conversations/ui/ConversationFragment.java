@@ -184,6 +184,7 @@ import eu.siacs.conversations.ui.adapter.UserAdapter;
 import eu.siacs.conversations.ui.util.ActivityResult;
 import eu.siacs.conversations.ui.util.Attachment;
 import eu.siacs.conversations.ui.util.ConversationMenuConfigurator;
+import eu.siacs.conversations.ui.util.ConversationMenuHelper;
 import eu.siacs.conversations.ui.util.DateSeparator;
 import eu.siacs.conversations.ui.util.EditMessageActionModeCallback;
 import eu.siacs.conversations.ui.util.ListViewUtils;
@@ -208,17 +209,13 @@ import eu.siacs.conversations.utils.NickValidityChecker;
 import eu.siacs.conversations.utils.PermissionUtils;
 import eu.siacs.conversations.utils.QuickLoader;
 import eu.siacs.conversations.utils.StylingHelper;
-import eu.siacs.conversations.utils.TimeFrameUtils;
 import eu.siacs.conversations.utils.UIHelper;
 import eu.siacs.conversations.xml.Element;
 import eu.siacs.conversations.xml.Namespace;
 import eu.siacs.conversations.xmpp.Jid;
 import eu.siacs.conversations.xmpp.XmppConnection;
 import eu.siacs.conversations.xmpp.chatstate.ChatState;
-import eu.siacs.conversations.xmpp.jingle.AbstractJingleConnection;
-import eu.siacs.conversations.xmpp.jingle.JingleConnectionManager;
 import eu.siacs.conversations.xmpp.jingle.JingleFileTransferConnection;
-import eu.siacs.conversations.xmpp.jingle.Media;
 import eu.siacs.conversations.xmpp.jingle.OngoingRtpSession;
 import eu.siacs.conversations.xmpp.jingle.RtpCapability;
 import eu.siacs.conversations.xmpp.jingle.RtpEndUserState;
@@ -2457,10 +2454,12 @@ public class ConversationFragment extends XmppFragment
                 clearHistoryDialog(conversation);
                 return true;
             case R.id.action_mute:
-                muteConversationDialog(conversation);
+                ConversationMenuHelper.showMuteDialog(activity, conversation);
+                refresh();
                 return true;
             case R.id.action_unmute:
-                unMuteConversation(conversation);
+                ConversationMenuHelper.unmute(activity, conversation);
+                refresh();
                 return true;
             case R.id.action_block:
             case R.id.action_unblock:
@@ -2473,26 +2472,16 @@ public class ConversationFragment extends XmppFragment
                 checkPermissionAndTriggerVideoCall();
                 return true;
             case R.id.action_ongoing_call:
-                returnToOngoingCall();
+                ConversationMenuHelper.returnToOngoingCall(activity, conversation);
                 return true;
             case R.id.action_toggle_pinned:
-                togglePinned();
+                ConversationMenuHelper.togglePinned(activity, conversation);
                 return true;
             case R.id.action_add_shortcut:
                 addShortcut();
                 return true;
             case R.id.action_block_avatar:
-                new AlertDialog.Builder(activity)
-                    .setTitle(R.string.block_media)
-                    .setMessage("Do you really want to block this avatar?")
-                    .setPositiveButton(R.string.yes, (dialog, whichButton) -> {
-                            activity.xmppConnectionService.blockMedia(requireXmppActivity().xmppConnectionService.getFileBackend().getAvatarFile(conversation.getContact().getAvatar()));
-                            activity.xmppConnectionService.getFileBackend().getAvatarFile(conversation.getContact().getAvatar()).delete();
-                            activity.avatarService().clear(conversation);
-                            conversation.getContact().setAvatar(null);
-                            activity.xmppConnectionService.updateConversationUi();
-                    })
-                    .setNegativeButton(R.string.no, null).show();
+                ConversationMenuHelper.showBlockAvatarDialog(activity, conversation);
                 return true;
             case R.id.action_refresh_feature_discovery:
                 refreshFeatureDiscovery();
@@ -2565,39 +2554,6 @@ public class ConversationFragment extends XmppFragment
         }
     }
 
-    private void returnToOngoingCall() {
-        final Optional<OngoingRtpSession> ongoingRtpSession =
-                requireXmppActivity()
-                        .xmppConnectionService
-                        .getJingleConnectionManager()
-                        .getOngoingRtpConnection(conversation.getContact());
-        if (ongoingRtpSession.isPresent()) {
-            final OngoingRtpSession id = ongoingRtpSession.get();
-            final Intent intent = new Intent(requireXmppActivity(), RtpSessionActivity.class);
-            intent.setAction(Intent.ACTION_VIEW);
-            intent.putExtra(
-                    RtpSessionActivity.EXTRA_ACCOUNT,
-                    id.getAccount().getJid().asBareJid().toString());
-            intent.putExtra(RtpSessionActivity.EXTRA_WITH, id.getWith().toString());
-            if (id instanceof AbstractJingleConnection) {
-                intent.putExtra(RtpSessionActivity.EXTRA_SESSION_ID, id.getSessionId());
-                requireXmppActivity().startActivity(intent);
-            } else if (id instanceof JingleConnectionManager.RtpSessionProposal proposal) {
-                if (Media.audioOnly(proposal.media)) {
-                    intent.putExtra(
-                            RtpSessionActivity.EXTRA_LAST_ACTION,
-                            RtpSessionActivity.ACTION_MAKE_VOICE_CALL);
-                } else {
-                    intent.putExtra(
-                            RtpSessionActivity.EXTRA_LAST_ACTION,
-                            RtpSessionActivity.ACTION_MAKE_VIDEO_CALL);
-                }
-                intent.putExtra(RtpSessionActivity.EXTRA_PROPOSED_SESSION_ID, proposal.sessionId);
-                requireXmppActivity().startActivity(intent);
-            }
-        }
-    }
-
     private void refreshFeatureDiscovery() {
         final var connection = conversation.getContact().getAccount().getXmppConnection();
         if (connection == null) return;
@@ -2634,14 +2590,6 @@ public class ConversationFragment extends XmppFragment
             info = requireXmppActivity().xmppConnectionService.getShortcutService().getShortcutInfo(conversation.getContact());
         }
         ShortcutManagerCompat.requestPinShortcut(requireXmppActivity(), info, null);
-    }
-
-    private void togglePinned() {
-        final boolean pinned =
-                conversation.getBooleanAttribute(Conversation.ATTRIBUTE_PINNED_ON_TOP, false);
-        conversation.setAttribute(Conversation.ATTRIBUTE_PINNED_ON_TOP, !pinned);
-        requireXmppActivity().xmppConnectionService.updateConversation(conversation);
-        requireActivity().invalidateOptionsMenu();
     }
 
     private void checkPermissionAndTriggerAudioCall() {
@@ -3048,37 +2996,6 @@ public class ConversationFragment extends XmppFragment
         builder.create().show();
     }
 
-    protected void muteConversationDialog(final Conversation conversation) {
-        final MaterialAlertDialogBuilder builder =
-                new MaterialAlertDialogBuilder(requireActivity());
-        builder.setTitle(R.string.disable_notifications);
-        final int[] durations = requireXmppActivity().getResources().getIntArray(R.array.mute_options_durations);
-        final CharSequence[] labels = new CharSequence[durations.length];
-        for (int i = 0; i < durations.length; ++i) {
-            if (durations[i] == -1) {
-                labels[i] = requireXmppActivity().getString(R.string.until_further_notice);
-            } else {
-                labels[i] = TimeFrameUtils.resolve(requireContext(), 1000L * durations[i]);
-            }
-        }
-        builder.setItems(
-                labels,
-                (dialog, which) -> {
-                    final long till;
-                    if (durations[which] == -1) {
-                        till = Long.MAX_VALUE;
-                    } else {
-                        till = System.currentTimeMillis() + (durations[which] * 1000L);
-                    }
-                    conversation.setMutedTill(till);
-                    requireXmppActivity().xmppConnectionService.updateConversation(conversation);
-                    requireConversationsActivity().onConversationsListItemUpdated();
-                    refresh();
-                    requireXmppActivity().invalidateOptionsMenu();
-                });
-        builder.create().show();
-    }
-
     private boolean hasPermissions(int requestCode, List<String> permissions) {
         final List<String> missingPermissions = new ArrayList<>();
         for (String permission : permissions) {
@@ -3102,14 +3019,6 @@ public class ConversationFragment extends XmppFragment
 
     private boolean hasPermissions(int requestCode, String... permissions) {
         return hasPermissions(requestCode, ImmutableList.copyOf(permissions));
-    }
-
-    public void unMuteConversation(final Conversation conversation) {
-        conversation.setMutedTill(0);
-        requireXmppActivity().xmppConnectionService.updateConversation(conversation);
-        requireConversationsActivity().onConversationsListItemUpdated();
-        refresh();
-        this.requireXmppActivity().invalidateOptionsMenu();
     }
 
     protected void invokeAttachFileIntent(final int attachmentChoice) {

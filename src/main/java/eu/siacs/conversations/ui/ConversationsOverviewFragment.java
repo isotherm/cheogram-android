@@ -71,6 +71,7 @@ import eu.siacs.conversations.services.QuickConversationsService;
 import eu.siacs.conversations.ui.adapter.ConversationAdapter;
 import eu.siacs.conversations.ui.interfaces.OnConversationArchived;
 import eu.siacs.conversations.ui.interfaces.OnConversationSelected;
+import eu.siacs.conversations.ui.util.ConversationMenuHelper;
 import eu.siacs.conversations.ui.util.MenuDoubleTabUtil;
 import eu.siacs.conversations.ui.util.PendingActionHelper;
 import eu.siacs.conversations.ui.util.PendingItem;
@@ -368,7 +369,7 @@ public class ConversationsOverviewFragment extends XmppFragment {
 
         if (menuInfo == null) return;
         int pos = ((AdapterContextMenuInfo) menuInfo).position;
-        if (pos < 0) return;
+        if (pos < 0 || pos >= conversations.size()) return;
         Conversation conversation = conversations.get(pos);
         if (conversation != null) {
             if (conversation.getMode() == Conversation.MODE_MULTI) {
@@ -410,12 +411,10 @@ public class ConversationsOverviewFragment extends XmppFragment {
         int pos = info.position;
         if (conversations == null || conversations.size() <= pos || pos < 0) return false;
 
-        Conversation conversation = conversations.get(pos);
-        ConversationFragment fragment = new ConversationFragment();
-        fragment.setHasOptionsMenu(false);
-        fragment.onAttach(requireXmppActivity());
-        fragment.reInit(conversation, null);
-        boolean r = fragment.onOptionsItemSelected(item);
+        final Conversation conversation = conversations.get(pos);
+        final boolean r =
+                ConversationMenuHelper.onOptionsItemSelected(
+                        requireXmppActivity(), conversation, item);
         refresh();
         return r;
     }
