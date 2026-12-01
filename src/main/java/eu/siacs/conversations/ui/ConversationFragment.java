@@ -1420,7 +1420,7 @@ public class ConversationFragment extends XmppFragment
     public void onActivityResult(int requestCode, int resultCode, final Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         ActivityResult activityResult = ActivityResult.of(requestCode, resultCode, data);
-        if (requireXmppActivity().xmppConnectionService != null) {
+        if (requireXmppActivity().xmppConnectionService != null && binding != null) {
             handleActivityResult(activityResult);
         } else {
             this.postponedActivityResult.push(activityResult);
@@ -4919,7 +4919,7 @@ public class ConversationFragment extends XmppFragment
                 return;
             }
         }
-        ActivityResult activityResult = postponedActivityResult.pop();
+        ActivityResult activityResult = binding == null ? null : postponedActivityResult.pop();
         if (activityResult != null) {
             handleActivityResult(activityResult);
         }
