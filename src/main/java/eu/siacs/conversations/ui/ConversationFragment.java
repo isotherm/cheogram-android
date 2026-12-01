@@ -4250,16 +4250,15 @@ public class ConversationFragment extends XmppFragment
 
     @Override
     public void refresh() {
-        if (this.binding == null) {
+        final var activity = getActivity();
+        if (this.binding == null || !(activity instanceof XmppActivity xmppActivity)) {
             Log.d(
                     Config.LOGTAG,
-                    "ConversationFragment.refresh() skipped updated because view binding was null");
+                    "ConversationFragment.refresh() skipped update because view binding was null or fragment is no longer attached to an XmppActivity");
             return;
         }
-        if (this.conversation != null && requireXmppActivity().xmppConnectionService != null) {
-            if (!requireXmppActivity()
-                    .xmppConnectionService
-                    .isConversationStillOpen(this.conversation)) {
+        if (this.conversation != null && xmppActivity.xmppConnectionService != null) {
+            if (!xmppActivity.xmppConnectionService.isConversationStillOpen(this.conversation)) {
                 requireConversationsActivity().onConversationArchived(this.conversation);
                 return;
             }
