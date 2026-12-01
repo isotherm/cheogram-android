@@ -154,7 +154,7 @@ public class EditMessage extends AppCompatEditText {
         text = QuoteHelper.quote(text);
         Editable editable = getEditableText();
         int position = getSelectionEnd();
-        if (position == -1) position = editable.length();
+        if (position < 0 || position > editable.length()) position = editable.length();
         if (position > 0 && editable.charAt(position - 1) != '\n') {
             editable.insert(position++, "\n");
         }

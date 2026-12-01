@@ -3456,7 +3456,8 @@ public class ConversationFragment extends XmppFragment
     private void highlightInConference(String nick) {
         final Editable editable = this.binding.textinput.getText();
         String oldString = editable.toString().trim();
-        final int pos = this.binding.textinput.getSelectionStart();
+        final int pos =
+                Math.min(Math.max(this.binding.textinput.getSelectionStart(), 0), editable.length());
         if (oldString.isEmpty() || pos == 0) {
             editable.insert(0, nick + ": ");
         } else {
@@ -4867,7 +4868,9 @@ public class ConversationFragment extends XmppFragment
             lastCompletionLength = 0;
             completionIndex = 0;
             final String content = this.binding.textinput.getText().toString();
-            lastCompletionCursor = this.binding.textinput.getSelectionEnd();
+            final int selectionEnd = this.binding.textinput.getSelectionEnd();
+            lastCompletionCursor =
+                    selectionEnd < 0 ? content.length() : Math.min(selectionEnd, content.length());
             int start =
                     lastCompletionCursor > 0
                             ? content.lastIndexOf(" ", lastCompletionCursor - 1) + 1
