@@ -396,12 +396,12 @@ public class ConversationFragment extends XmppFragment
                     synchronized (ConversationFragment.this.messageList) {
                         boolean paginateBackward = firstVisibleItem < 5;
                         boolean paginationForward = conversation.isInHistoryPart() && firstVisibleItem + visibleItemCount + 5 > totalItemCount;
-                        loadMoreMessages(paginateBackward, paginationForward, view);
+                        loadMoreMessages(paginateBackward, paginationForward);
                     }
                 }
             };
 
-    private void loadMoreMessages(boolean paginateBackward, boolean paginationForward, AbsListView view) {
+    private void loadMoreMessages(boolean paginateBackward, boolean paginationForward) {
         if (paginateBackward && !conversation.messagesLoaded.get()) {
             paginateBackward = false;
         }
@@ -430,110 +430,91 @@ public class ConversationFragment extends XmppFragment
                 }
             }
 
-            boolean finalPaginateBackward = paginateBackward;
-            requireXmppActivity().xmppConnectionService.loadMoreMessages(
-                    conversation,
-                    timestamp,
-                    !paginateBackward,
-                    new XmppConnectionService.OnMoreMessagesLoaded() {
-                        @Override
-                        public void onMoreMessagesLoaded(
-                                final int c, final Conversation conversation) {
-                            if (ConversationFragment.this.conversation
-                                    != conversation) {
-                                conversation.messagesLoaded.set(true);
-                                return;
-                            }
-                            runOnUiThread(
-                                    () -> {
-                                        synchronized (messageList) {
-                                            final int oldPosition =
-                                                    binding.messagesView
-                                                            .getFirstVisiblePosition();
-                                            Message message = null;
-                                            int childPos;
-                                            for (childPos = 0;
-                                                 childPos + oldPosition
-                                                         < messageList.size();
-                                                 ++childPos) {
-                                                message =
-                                                        messageList.get(
-                                                                oldPosition
-                                                                        + childPos);
-                                                if (message.getType()
-                                                        != Message.TYPE_STATUS) {
-                                                    break;
-                                                }
-                                            }
-                                            final String uuid =
-                                                    message != null
-                                                            ? message.getUuid()
-                                                            : null;
-                                            View v =
-                                                    binding.messagesView.getChildAt(
-                                                            childPos);
-                                            final int pxOffset =
-                                                    (v == null) ? 0 : v.getTop();
-                                            ConversationFragment.this.conversation
-                                                    .populateWithMessages(
-                                                            ConversationFragment
-                                                                    .this
-                                                                    .messageList,
-                                                            requireXmppActivity().xmppConnectionService);
-                                            try {
-                                                updateStatusMessages();
-                                            } catch (IllegalStateException e) {
-                                                Log.d(
-                                                        Config.LOGTAG,
-                                                        "caught illegal state exception while updating status messages");
-                                            }
-                                            messageListAdapter
-                                                    .notifyDataSetChanged();
-                                            int pos =
-                                                    Math.max(
-                                                            getIndexOf(
-                                                                    uuid,
-                                                                    messageList),
-                                                            0);
-                                            binding.messagesView
-                                                    .setSelectionFromTop(
-                                                            pos, pxOffset);
-                                            if (messageLoaderToast != null) {
-                                                messageLoaderToast.cancel();
-                                            }
-
-                                            if (!finalPaginateBackward) {
-                                                conversation.historyPartLoadedForward.set(true);
-                                            } else {
-                                                conversation.messagesLoaded.set(true);
-                                            }
-                                        }
-                                    });
-                        }
-
-                        @Override
-                        public void informUser(final int resId) {
-
-                            runOnUiThread(
-                                    () -> {
-                                        if (messageLoaderToast != null) {
-                                            messageLoaderToast.cancel();
-                                        }
-                                        if (ConversationFragment.this.conversation
-                                                != conversation) {
-                                            return;
-                                        }
-                                        messageLoaderToast =
-                                                Toast.makeText(
-                                                        view.getContext(),
-                                                        resId,
-                                                        Toast.LENGTH_LONG);
-                                        messageLoaderToast.show();
-                                    });
-                        }
-                    });
+            requireXmppActivity()
+                    .xmppConnectionService
+                    .loadMoreMessages(
+                            conversation,
+                            timestamp,
+                            !paginateBackward,
+                            onMoreMessagesLoaded(paginateBackward));
         }
     }
+
+    private XmppConnectionService.OnMoreMessagesLoaded onMoreMessagesLoaded(
+            final boolean paginateBackward) {
+        return new XmppConnectionService.OnMoreMessagesLoaded() {
+            @Override
+            public void onMoreMessagesLoaded(final int c, final Conversation conversation) {
+                if (ConversationFragment.this.conversation != conversation) {
+                    conversation.messagesLoaded.set(true);
+                    return;
+                }
+                runOnUiThreadQuiet(() -> onMoreMessagesLoadedImpl(conversation, paginateBackward));
+            }
+
+            @Override
+            public void informUser(final int resId) {
+                runOnUiThreadQuiet(() -> informUserImpl(resId));
+            }
+        };
+    }
+
+    private void runOnUiThreadQuiet(final Runnable runnable) {
+        try {
+            runOnUiThread(runnable);
+        } catch (final IllegalStateException e) {
+            Log.d(Config.LOGTAG, "skip execution on UI thread. activity is gone", e);
+        }
+    }
+
+    private void onMoreMessagesLoadedImpl(
+            final Conversation conversation, final boolean paginateBackward) {
+        synchronized (messageList) {
+            final int oldPosition = binding.messagesView.getFirstVisiblePosition();
+            Message message = null;
+            int childPos;
+            for (childPos = 0; childPos + oldPosition < messageList.size(); ++childPos) {
+                message = messageList.get(oldPosition + childPos);
+                if (message.getType() != Message.TYPE_STATUS) {
+                    break;
+                }
+            }
+            final String uuid = message != null ? message.getUuid() : null;
+            final View v = binding.messagesView.getChildAt(childPos);
+            final int pxOffset = (v == null) ? 0 : v.getTop();
+            this.conversation.populateWithMessages(
+                    this.messageList, requireXmppActivity().xmppConnectionService);
+            try {
+                updateStatusMessages();
+            } catch (final IllegalStateException e) {
+                Log.d(Config.LOGTAG, "could not update status messages");
+            }
+            messageListAdapter.notifyDataSetChanged();
+            int pos = Math.max(getIndexOf(uuid, messageList), 0);
+            binding.messagesView.setSelectionFromTop(pos, pxOffset);
+            if (messageLoaderToast != null) {
+                messageLoaderToast.cancel();
+            }
+            if (paginateBackward) {
+                conversation.messagesLoaded.set(true);
+            } else {
+                conversation.historyPartLoadedForward.set(true);
+            }
+        }
+    }
+
+    private void informUserImpl(final int resId) {
+        if (messageLoaderToast != null) {
+            messageLoaderToast.cancel();
+        }
+        try {
+            messageLoaderToast = Toast.makeText(requireContext(), resId, Toast.LENGTH_LONG);
+            messageLoaderToast.show();
+        } catch (final IllegalStateException ignored) {
+            // no reason to show toast when activity is gone
+        }
+    }
+
     private final EditMessage.OnCommitContentListener mEditorContentListener =
             new EditMessage.OnCommitContentListener() {
                 @Override
@@ -1965,7 +1946,7 @@ public class ConversationFragment extends XmppFragment
                     requireXmppActivity().runOnUiThread(() -> {
                         if (populateFromMam && conversation.hasMessagesLeftOnServer()) {
                             showFetchHistoryDialog();
-                            loadMoreMessages(true, false, binding.messagesView);
+                            loadMoreMessages(true, false);
                             binding.messagesView.postDelayed(() -> updateSelection(uuid, binding.messagesView.getHeight() / 2, selectionUpdatedRunnable, populateFromMam, true), 500L);
                         } else {
                             hideFetchHistoryDialog();
