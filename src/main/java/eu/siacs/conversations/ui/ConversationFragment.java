@@ -959,9 +959,9 @@ public class ConversationFragment extends XmppFragment
                     public void onSuccess(final Void result) {
                         prepareFileToast.cancel();
                         if (next == null) {
-                            runOnUiThread(() -> messageSent());
+                            runOnUiThreadQuiet(() -> messageSent());
                         } else {
-                            runOnUiThread(next);
+                            runOnUiThreadQuiet(next);
                         }
                     }
 
