@@ -238,6 +238,11 @@ android {
     }
 
     sourceSets {
+        if (project.hasProperty('keypadTestsOnly')) {
+            // Keep this focused device check runnable independently of legacy screenshot
+            // and database instrumentation tests that reference removed upstream APIs.
+            androidTest.java.setIncludes(['**/Keypad*Test.java'])
+        }
         quicksyFree {
             java {
                 srcDir 'src/quicksyFree/java'

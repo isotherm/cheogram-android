@@ -788,6 +788,15 @@ public class ConversationsActivity extends XmppActivity
         boolean isConversationsListEmpty = xmppConnectionService.isConversationsListEmpty(ignore);
         if (isConversationsListEmpty && mRedirectInProcess.compareAndSet(false, true)) {
             final Intent intent = SignupUtils.getRedirectionIntent(this);
+            // A configured account can have no chats (especially on a voice-only handset).
+            // Signup's normal destination is this activity: restarting it with CLEAR_TASK
+            // would simply enter this branch again, flashing the screen indefinitely.
+            if (intent.getComponent() != null
+                    && ConversationsActivity.class.getName().equals(
+                            intent.getComponent().getClassName())) {
+                intent.setClass(this, eu.siacs.conversations.ui.util.KeypadMode.enabled(this)
+                        ? KeypadDialerActivity.class : StartConversationActivity.class);
+            }
             if (noAnimation) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
             }
