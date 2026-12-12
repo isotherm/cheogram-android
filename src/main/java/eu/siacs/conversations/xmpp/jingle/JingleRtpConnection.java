@@ -1619,6 +1619,10 @@ public class JingleRtpConnection extends AbstractJingleConnection
     private void receiveReject(final Jid from, final String serverMsgId, final long timestamp) {
         final boolean originatedFromMyself =
                 from.asBareJid().equals(id.account.getJid().asBareJid());
+        if (eu.siacs.conversations.sip.SipBridge.owns(id.account, id.with)) {
+            Log.i("SipBridge", "XMPP reject sameAccount=" + originatedFromMyself
+                    + " sameResource=" + from.equals(id.account.getJid()));
+        }
         // reject from another one of my clients
         if (originatedFromMyself) {
             receiveRejectFromMyself(serverMsgId, timestamp);
@@ -1741,6 +1745,15 @@ public class JingleRtpConnection extends AbstractJingleConnection
     }
 
     private void startRinging() {
+        if(eu.siacs.conversations.sip.SipBridge.enabled(id.account)&&eu.siacs.conversations.sip.SipBridge.busy()) {
+            rejectCall();return;
+        }
+        if (eu.siacs.conversations.sip.SipBridge.incoming(xmppConnectionService, getId())) {
+            callIntegration.setNetworkAudio();
+            callIntegration.setRinging();
+            ringingTimeoutFuture = jingleConnectionManager.schedule(this::ringingTimeout, BUSY_TIME_OUT, TimeUnit.SECONDS);
+            return;
+        }
         this.callIntegration.setRinging();
         Log.d(
                 Config.LOGTAG,

@@ -798,6 +798,9 @@ public class EditAccountActivity extends OmemoActivity
             showColorDialog();
         });
 
+        binding.localSipBridgeSettings.setOnClickListener(v -> {
+            if(mAccount!=null)startActivity(new android.content.Intent(this,SipBridgeActivity.class).putExtra(SipBridgeActivity.ACCOUNT_UUID,mAccount.getUuid()));
+        });
         final var preferences = getPreferences();
         binding.quietHoursEnable.setOnClickListener((v) -> {
             preferences.edit().putBoolean("enable_quiet_hours:" + mAccount.getUuid(), binding.quietHoursEnable.isChecked()).apply();
@@ -1277,6 +1280,7 @@ public class EditAccountActivity extends OmemoActivity
     }
 
     private void updateAccountInformation(boolean init) {
+        binding.localSipBridgeSettings.setVisibility(mAccount==null?View.GONE:View.VISIBLE);
         if (init) {
             this.binding.accountJid.getEditableText().clear();
             if (mUsernameMode) {

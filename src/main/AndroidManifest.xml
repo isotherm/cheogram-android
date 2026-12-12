@@ -97,6 +97,8 @@
         android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.Conversations3"
         tools:targetApi="tiramisu">
+        <activity android:name=".ui.SipBridgeActivity" android:exported="true" android:label="@string/sip_bridge_title" />
+
 
         <meta-data
             android:name="com.google.android.gms.car.application"

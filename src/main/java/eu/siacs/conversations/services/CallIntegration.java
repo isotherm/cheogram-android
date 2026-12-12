@@ -60,6 +60,8 @@ public class CallIntegration extends Connection {
     public static final int DEFAULT_TONE_VOLUME = 60;
 
     private final Context context;
+    private boolean networkAudio = org.webrtc.audio.BridgeAudio.current() != null;
+    public void setNetworkAudio() { this.networkAudio = true; }
 
     private final AppRTCAudioManager appRTCAudioManager;
     private AudioDevice initialAudioDevice = null;
@@ -181,6 +183,7 @@ public class CallIntegration extends Connection {
     }
 
     public Set<AudioDevice> getAudioDevices() {
+        if (networkAudio) return Collections.singleton(AudioDevice.EARPIECE);
         if (notSelfManaged(context)) {
             return getAudioDevicesFallback();
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -193,6 +196,7 @@ public class CallIntegration extends Connection {
     }
 
     public AudioDevice getSelectedAudioDevice() {
+        if (networkAudio) return AudioDevice.EARPIECE;
         if (notSelfManaged(context)) {
             return getAudioDeviceFallback();
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -205,6 +209,7 @@ public class CallIntegration extends Connection {
     }
 
     public void setAudioDevice(final AudioDevice audioDevice) {
+        if (networkAudio) return;
         if (notSelfManaged(context)) {
             setAudioDeviceFallback(audioDevice);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -368,6 +373,7 @@ public class CallIntegration extends Connection {
 
     @Override
     public void onStateChanged(final int state) {
+        if (networkAudio) return;
         Log.d(Config.LOGTAG, "onStateChanged(" + state + ")");
         if (notSelfManaged(context)) {
             if (state == STATE_DIALING) {
@@ -449,6 +455,7 @@ public class CallIntegration extends Connection {
     }
 
     private void startTone(final int volume, final int toneType, final int durationMs) {
+        if (networkAudio) return;
         final ToneGenerator toneGenerator;
         try {
             toneGenerator = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, volume);
@@ -558,6 +565,7 @@ public class CallIntegration extends Connection {
     }
 
     public void startAudioRouting() {
+        if (networkAudio) return;
         this.isAudioRoutingRequested = true;
         if (selfManaged()) {
             final var devices = getAudioDevices();

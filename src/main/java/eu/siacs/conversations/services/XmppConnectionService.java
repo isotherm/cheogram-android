@@ -1,5 +1,6 @@
 package eu.siacs.conversations.services;
 
+import eu.siacs.conversations.sip.SipBridge;
 import static eu.siacs.conversations.utils.Compatibility.s;
 
 import android.Manifest;
@@ -732,6 +733,7 @@ public class XmppConnectionService extends Service {
 
     @Override
     public int onStartCommand(final Intent intent, int flags, int startId) {
+        eu.siacs.conversations.sip.SipBridge.ensure(this);
         final var nomedia = getBooleanPreference("nomedia", R.bool.default_nomedia);
         fileBackend.setupNomedia(nomedia);
         final String action = Strings.nullToEmpty(intent == null ? null : intent.getAction());
@@ -1631,6 +1633,7 @@ public class XmppConnectionService extends Service {
 
     @Override
     public void onDestroy() {
+        eu.siacs.conversations.sip.SipBridge.stop();
         try {
             unregisterReceiver(this.mInternalEventReceiver);
             unregisterReceiver(this.mInternalRestrictedEventReceiver);
@@ -1689,6 +1692,7 @@ public class XmppConnectionService extends Service {
         if (force
                 || mForceDuringOnCreate.get()
                 || ongoingVideoTranscoding
+                || hasEnabledSipBridges()
                 || ongoing != null
                 || (appSettings.isKeepForegroundService() && hasEnabledAccounts())) {
             final Notification notification;
@@ -1760,17 +1764,21 @@ public class XmppConnectionService extends Service {
         }
     }
 
+    private boolean hasEnabledSipBridges() {
+        return accounts != null && accounts.stream().anyMatch(a -> a.isEnabled() && SipBridge.enabled(a));
+    }
+
     public boolean foregroundNotificationNeedsUpdatingWhenErrorStateChanges() {
         return !mOngoingVideoTranscoding.get()
                 && ongoingCall.get() == null
-                && appSettings.isKeepForegroundService()
-                && hasEnabledAccounts();
+                && (hasEnabledSipBridges() || (appSettings.isKeepForegroundService() && hasEnabledAccounts()));
     }
 
     @Override
     public void onTaskRemoved(final Intent rootIntent) {
         super.onTaskRemoved(rootIntent);
-        if ((appSettings.isKeepForegroundService() && hasEnabledAccounts())
+        if (hasEnabledSipBridges()
+                || (appSettings.isKeepForegroundService() && hasEnabledAccounts())
                 || mOngoingVideoTranscoding.get()
                 || ongoingCall.get() != null) {
             Log.d(Config.LOGTAG, "ignoring onTaskRemoved because foreground service is activated");
@@ -3089,6 +3097,20 @@ public class XmppConnectionService extends Service {
         }
     }
 
+    /** Persist local bridge preferences without reconnecting the XMPP account. */
+    public synchronized boolean setSipBridgeEnabled(final Account account,final boolean enabled) {
+        String previous=account.getKey("sip_bridge_enabled"), previousPort=account.getKey("sip_bridge_port");
+        if(enabled)account.setKey("sip_bridge_port",String.valueOf(SipBridge.allocatePort(account,accounts)));
+        account.setKey("sip_bridge_enabled",String.valueOf(enabled));
+        if(!databaseBackend.updateAccount(account)) {
+            account.setKey("sip_bridge_enabled",previous);account.setKey("sip_bridge_port",previousPort);return false;
+        }
+        // Reconcile separately: migration also calls this method from ensure().
+        android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+        handler.post(()->{SipBridge.ensure(this);toggleForegroundService();updateAccountUi();});
+        return true;
+    }
+
     public boolean updateAccount(final Account account) {
         if (databaseBackend.updateAccount(account)) {
             Integer color = account.getColorToSave();
@@ -3102,6 +3124,7 @@ public class XmppConnectionService extends Service {
             // this.statusListener.onStatusChanged(account);
             databaseBackend.updateAccount(account);
             reconnectAccountInBackground(account);
+            SipBridge.ensure(this);
             updateAccountUi();
             getNotificationService().updateErrorNotification();
             toggleForegroundService();
@@ -3155,6 +3178,7 @@ public class XmppConnectionService extends Service {
                         }
                     });
             this.accounts.remove(account);
+            SipBridge.ensure(this);
             if (CallIntegration.hasSystemFeature(this)) {
                 CallIntegrationConnectionService.unregisterPhoneAccount(this, account);
             }
@@ -4242,6 +4266,7 @@ public class XmppConnectionService extends Service {
             final Jid with,
             final String sessionId,
             final RtpEndUserState state) {
+        eu.siacs.conversations.sip.SipBridge.update(account, with, sessionId, state);
         for (OnJingleRtpConnectionUpdate listener :
                 threadSafeList(this.onJingleRtpConnectionUpdate)) {
             listener.onJingleRtpConnectionUpdate(account, with, sessionId, state);

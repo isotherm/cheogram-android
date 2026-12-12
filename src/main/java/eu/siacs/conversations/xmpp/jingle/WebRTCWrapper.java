@@ -353,15 +353,29 @@ public class WebRTCWrapper {
             default -> MediaRecorder.AudioSource.VOICE_COMMUNICATION;
         };
         Log.d(Config.LOGTAG, "call microphone source=" + audioSource);
+        final boolean networkAudio = org.webrtc.audio.BridgeAudio.current() != null;
         final JavaAudioDeviceModule.Builder audioModuleBuilder = JavaAudioDeviceModule.builder(requireContext())
                 .setAudioSource(audioSource)
-                .setSamplesReadyCallback(eu.siacs.conversations.BuildConfig.DEBUG ? this::inspectMicrophone : null)
-                .setUseHardwareAcousticEchoCanceler(setUseHardwareAcousticEchoCanceler);
-        this.peerConnectionFactory = PeerConnectionFactory.builder()
+                .setSamplesReadyCallback(eu.siacs.conversations.BuildConfig.DEBUG && !networkAudio ? this::inspectMicrophone : null)
+                .setUseHardwareAcousticEchoCanceler(setUseHardwareAcousticEchoCanceler && !networkAudio);
+        if (networkAudio) audioModuleBuilder.setSampleRate(8000).setUseHardwareNoiseSuppressor(false);
+        final var encodedSession = eu.siacs.conversations.sip.NativeG711.current();
+        final PeerConnectionFactory.Builder factoryBuilder = PeerConnectionFactory.builder()
                 .setVideoDecoderFactory(new DefaultVideoDecoderFactory(eglBase.getEglBaseContext()))
-                .setVideoEncoderFactory(new DefaultVideoEncoderFactory(eglBase.getEglBaseContext(), true, true))
-                .setAudioDeviceModule(audioModuleBuilder.createAudioDeviceModule())
-                .createPeerConnectionFactory();
+                .setVideoEncoderFactory(new DefaultVideoEncoderFactory(eglBase.getEglBaseContext(), true, true));
+        if (encodedSession != null) {
+            final var clock = encodedSession.createClock();
+            try {
+                this.peerConnectionFactory = factoryBuilder.setAudioDeviceModule(clock)
+                        .setAudioEncoderFactoryFactory(encodedSession.encoderFactory())
+                        .setAudioDecoderFactoryFactory(encodedSession.decoderFactory())
+                        .createPeerConnectionFactory();
+            } finally { clock.release(); }
+            Log.i("SipBridge", "Using native " + encodedSession.codecName() + " payload passthrough; stock WebRTC binary");
+        } else {
+            this.peerConnectionFactory = factoryBuilder.setAudioDeviceModule(audioModuleBuilder.createAudioDeviceModule())
+                    .createPeerConnectionFactory();
+        }
 
         final PeerConnection.RTCConfiguration rtcConfig = buildConfiguration(iceServers, trickle);
         final PeerConnection peerConnection =
@@ -377,6 +391,7 @@ public class WebRTCWrapper {
 
         if (media.contains(Media.AUDIO)) {
             addAudioTrack(peerConnection);
+            if (encodedSession != null) encodedSession.preferCodec(this.peerConnectionFactory, peerConnection);
         }
         peerConnection.setAudioPlayout(true);
         peerConnection.setAudioRecording(true);
@@ -421,8 +436,14 @@ public class WebRTCWrapper {
     }
 
     private boolean addAudioTrack(final PeerConnection peerConnection) {
+        final MediaConstraints constraints = new MediaConstraints();
+        if (org.webrtc.audio.BridgeAudio.current() != null) {
+            for (String processing : List.of("googEchoCancellation", "googAutoGainControl", "googNoiseSuppression", "googHighpassFilter")) {
+                constraints.optional.add(new MediaConstraints.KeyValuePair(processing, "false"));
+            }
+        }
         final AudioSource audioSource =
-                requirePeerConnectionFactory().createAudioSource(new MediaConstraints());
+                requirePeerConnectionFactory().createAudioSource(constraints);
         final AudioTrack audioTrack =
                 requirePeerConnectionFactory()
                         .createAudioTrack(TrackWrapper.id(AudioTrack.class), audioSource);
@@ -620,6 +641,8 @@ public class WebRTCWrapper {
     }
 
     boolean setMicrophoneEnabledOrThrow(final boolean enabled) {
+        final var encodedSession = eu.siacs.conversations.sip.NativeG711.current();
+        if (encodedSession != null) encodedSession.mute(!enabled);
         final Optional<AudioTrack> audioTrack =
                 TrackWrapper.get(peerConnection, this.localAudioTrack);
         if (audioTrack.isPresent()) {
@@ -642,6 +665,8 @@ public class WebRTCWrapper {
     }
 
     void setMicrophoneEnabled(final boolean enabled) {
+        final var encodedSession = eu.siacs.conversations.sip.NativeG711.current();
+        if (encodedSession != null) encodedSession.mute(!enabled);
         final Optional<AudioTrack> audioTrack =
                 TrackWrapper.get(peerConnection, this.localAudioTrack);
         if (audioTrack.isPresent()) {
