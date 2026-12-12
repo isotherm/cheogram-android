@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.keypad.g711probe">
+ <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <application android:label="Native G711 probe" android:debuggable="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".ProbeActivity" android:exported="true"/>
+ </application>
+</manifest>

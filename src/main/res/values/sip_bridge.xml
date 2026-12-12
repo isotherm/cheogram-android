@@ -1,0 +1,7 @@
+<resources>
+    <string name="sip_bridge_title">Local SIP bridge</string>
+    <string name="sip_bridge_enable">Enable bridge</string>
+    <string name="sip_bridge_disabled">Use a local SIP dialer for calls.</string>
+    <string name="sip_bridge_details">%1$s:%2$d · UDP</string>
+    <string name="sip_bridge_save_failed">Could not save bridge settings</string>
+</resources>
