@@ -794,8 +794,7 @@ public class ConversationsActivity extends XmppActivity
             if (intent.getComponent() != null
                     && ConversationsActivity.class.getName().equals(
                             intent.getComponent().getClassName())) {
-                intent.setClass(this, eu.siacs.conversations.ui.util.KeypadMode.enabled(this)
-                        ? KeypadDialerActivity.class : StartConversationActivity.class);
+                intent.setClass(this, StartConversationActivity.class);
             }
             if (noAnimation) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);

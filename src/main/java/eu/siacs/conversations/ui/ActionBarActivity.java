@@ -3,7 +3,6 @@ package eu.siacs.conversations.ui;
 import android.view.MenuItem;
 import android.view.Menu;
 import android.view.KeyEvent;
-import android.content.Intent;
 import android.view.View;
 import eu.siacs.conversations.R;
 import eu.siacs.conversations.ui.util.KeypadMode;
@@ -16,10 +15,6 @@ public abstract class ActionBarActivity extends BaseActivity {
         super.onCreateOptionsMenu(menu);
         if (KeypadMode.enabled(this)) {
             menu.add(Menu.NONE, R.id.action_keypad_back, 0, R.string.keypad_back)
-                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-        }
-        if (KeypadMode.enabled(this) && !(this instanceof KeypadDialerActivity)) {
-            menu.add(Menu.NONE, R.id.action_keypad_dialer, Menu.NONE, R.string.keypad_dialer)
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
         return true;
@@ -38,13 +33,6 @@ public abstract class ActionBarActivity extends BaseActivity {
             if (key == KeypadMode.contactsKey(this)) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     StartConversationActivity.launch(this);
-                }
-                return true;
-            }
-            if (key == KeypadMode.callKey(this) && !(this instanceof RtpSessionActivity)
-                    && !(this instanceof KeypadDialerActivity)) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    startActivity(new Intent(this, KeypadDialerActivity.class));
                 }
                 return true;
             }
@@ -81,10 +69,6 @@ public abstract class ActionBarActivity extends BaseActivity {
     public boolean onOptionsItemSelected(final MenuItem item) {
         if (item.getItemId() == R.id.action_keypad_back) {
             onBackPressed();
-            return true;
-        }
-        if (item.getItemId() == R.id.action_keypad_dialer) {
-            startActivity(new Intent(this, KeypadDialerActivity.class));
             return true;
         }
         if (item.getItemId() == android.R.id.home) {

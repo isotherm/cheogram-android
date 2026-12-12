@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item name="action_keypad_dialer" type="id" />
     <item name="action_keypad_back" type="id" />
     <string name="keypad_back">Back</string>
     <string name="keypad_map_back">Back / third softkey</string>
@@ -9,7 +8,6 @@
     <string name="keypad_unassigned">Not assigned</string>
     <string name="keypad_clear_key">Clear assignment</string>
     <string name="keypad_single_audio_route">Android reports only one audio output; switching is unavailable.</string>
-    <string name="keypad_dialer">Phone dialpad</string>
     <string name="call_audio_source">Microphone input</string>
     <string name="call_audio_source_summary">Use Microphone if the other party hears silence. Changes apply to the next call.</string>
     <string name="call_audio_source_next_call">Microphone input will change on your next call.</string>
@@ -22,7 +20,7 @@
         <item>communication</item><item>microphone</item><item>recognition</item>
     </string-array>
     <string name="keypad_mode">Keypad calling mode</string>
-    <string name="keypad_mode_summary">Automatic on phones without a touchscreen or with a 12-key keyboard. Opens the dialpad on launch and enables call keys and softkeys.</string>
+    <string name="keypad_mode_summary">Automatic on phones without a touchscreen or with a 12-key keyboard. Enables call keys and softkey navigation.</string>
     <string-array name="keypad_mode_labels">
         <item>Automatic</item><item>On</item><item>Off</item>
     </string-array>
@@ -31,15 +29,6 @@
     </string-array>
     <string name="keypad_wake">Show incoming calls from standby</string>
     <string name="keypad_wake_summary">In keypad mode on Android 6–9, also open the incoming call screen directly. Quiet hours still apply.</string>
-    <string name="keypad_number">Phone number</string>
-    <string name="keypad_hint">Green: call · Hold 0: +</string>
-    <string name="keypad_call">Call</string>
-    <string name="keypad_delete">Delete</string>
-    <string name="keypad_chats">Chats</string>
-    <string name="keypad_no_gateway">Connect an account with a calling gateway (such as JMP) first.</string>
-    <string name="keypad_choose_gateway">Call using</string>
-    <string name="keypad_invalid_number">Enter a valid phone number, including country code if needed.</string>
-    <string name="keypad_offline">This calling account is offline. Reconnect before calling.</string>
     <string name="keypad_map_call">Green call key</string>
     <string name="keypad_map_end">Red end key</string>
     <string name="keypad_map_left">Left softkey</string>

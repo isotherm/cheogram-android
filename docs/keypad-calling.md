@@ -1,3 +1,16 @@
+# Keypad controls
+
+The current integration keeps green/red call handling, configurable softkeys,
+back navigation, and incoming-call wake behavior. It uses Cheogram's existing
+conversation and call screens. The custom dialpad activity, menu shortcut, and
+launcher redirect have been removed; the stock SIP dialer serves bridged calls.
+The earlier dialpad implementation remains in feature-branch history.
+
+Device-specific key codes can be assigned under Settings → Interface. No fixed
+Grandstream softkey codes are assumed.
+
+The notes below describe earlier prototypes and their validation history.
+
 # Keypad calling mode
 
 This ports the physical-call-key and softkey work from Kirk Meyer's Conversations
