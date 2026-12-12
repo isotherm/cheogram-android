@@ -8,6 +8,8 @@ import android.annotation.SuppressLint;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -24,11 +26,14 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Toast;
+import eu.siacs.conversations.ui.util.KeypadMode;
+import eu.siacs.conversations.ui.util.KeypadCallAction;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.StringRes;
 import androidx.databinding.DataBindingUtil;
+import androidx.core.content.ContextCompat;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.common.base.Optional;
 import com.google.common.base.Preconditions;
@@ -147,6 +152,27 @@ public class RtpSessionActivity extends XmppActivity
     private boolean buttonsHiddenAfterTimeout = false;
     private final Runnable mVisibilityToggleExecutor = this::updateButtonInVideoCallVisibility;
     private String extraState = null;
+    private final BroadcastReceiver keypadSleepReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!Intent.ACTION_SCREEN_OFF.equals(intent.getAction()) || xmppConnectionService == null) return;
+            final var power = getSystemService(PowerManager.class);
+            final var connection = findCurrentRtpConnection();
+            final var state = connection == null ? keypadIntentState() : connection.getEndUserState();
+            final var action = KeypadCallAction.forSleep(power == null || power.isInteractive(),
+                    KeypadMode.enabled(context), getPreferences().getBoolean(KeypadMode.SLEEP_ENDS_CALL, true), state);
+            if (KeypadMode.enabled(context)) {
+                Log.d(Config.LOGTAG, "keypad screen-off: interactive="
+                        + (power == null || power.isInteractive()) + " state=" + state
+                        + " action=" + action);
+            }
+            if (action != KeypadCallAction.NONE) {
+                Log.d(Config.LOGTAG, "keypad: device sleep ends/rejects call");
+                performKeypadCallAction(action, connection);
+                finish();
+            }
+        }
+    };
 
     public static Set<Media> actionToMedia(final String action) {
         if (ACTION_MAKE_VIDEO_CALL.equals(action)) {
@@ -199,6 +225,14 @@ public class RtpSessionActivity extends XmppActivity
         }
 
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
+        ContextCompat.registerReceiver(this, keypadSleepReceiver,
+                new IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @Override
+    protected void onDestroy() {
+        unregisterReceiver(keypadSleepReceiver);
+        super.onDestroy();
     }
 
     private void onVideoScreenClick(final View view) {
@@ -217,6 +251,76 @@ public class RtpSessionActivity extends XmppActivity
         switchToVideo.setVisible(isSwitchToVideoVisible());
         dialpad.setVisible(isAudioOnlyConversation());
         return super.onCreateOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(final KeyEvent event) {
+        if (KeypadMode.enabled(this)) {
+            final int key = event.getKeyCode();
+            final int callKey = KeypadMode.callKey(this);
+            final int endKey = KeypadMode.endKey(this);
+            if (key == KeypadMode.speakerKey(this)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    try {
+                        final var audio = requireCallIntegration();
+                        if (audio.getSelectedAudioDevice() != CallIntegration.AudioDevice.SPEAKER_PHONE
+                                && audio.getAudioDevices().contains(CallIntegration.AudioDevice.SPEAKER_PHONE)) {
+                            switchToSpeaker(null);
+                        } else if (audio.getAudioDevices().contains(CallIntegration.AudioDevice.EARPIECE)) {
+                            switchToEarpiece(null);
+                        } else {
+                            Toast.makeText(this, R.string.keypad_single_audio_route, Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (IllegalStateException e) {
+                        Toast.makeText(this, R.string.could_not_modify_call, Toast.LENGTH_SHORT).show();
+                    }
+                }
+                return true;
+            }
+            final String digit = KeypadMode.digit(key);
+            if (key == callKey || key == endKey
+                    || (digit != null && !"+".equals(digit))) {
+                // Consume both halves (and repeats) before a focused widget or the system dialer.
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                        && xmppConnectionService != null) {
+                    final JingleRtpConnection connection = findCurrentRtpConnection();
+                    final RtpEndUserState state = connection == null
+                            ? keypadIntentState() : connection.getEndUserState();
+                    if (key == callKey || key == endKey) {
+                        final var action = KeypadCallAction.forCallKey(key == callKey, state);
+                        Log.d(Config.LOGTAG, "keypad call key: action=" + action
+                                + " live=" + (connection != null) + " state=" + state);
+                        performKeypadCallAction(action, connection);
+                    } else if (connection != null && isConnected()) {
+                        connection.applyDtmfTone(digit);
+                    }
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void performKeypadCallAction(KeypadCallAction action, JingleRtpConnection connection) {
+        switch (action) {
+            case ANSWER -> requestPermissionsAndAcceptCall();
+            case REJECT -> {
+                if (connection != null) { connection.rejectCall(); finish(); }
+            }
+            case HANG_UP -> endCall();
+            case CLOSE -> finish();
+            case NONE -> { }
+        }
+    }
+
+    private RtpEndUserState keypadIntentState() {
+        final String state = getIntent().getStringExtra(EXTRA_LAST_REPORTED_STATE);
+        if (state == null) return null;
+        try {
+            return RtpEndUserState.valueOf(state);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Override
@@ -320,17 +424,38 @@ public class RtpSessionActivity extends XmppActivity
     }
 
     private void endCall() {
-        if (this.rtpConnectionReference == null) {
-            retractSessionProposal();
-            finish();
-        } else {
-            try {
-                requireRtpConnection().endCall();
-            } catch (final IllegalStateException e) {
-                // No call, already done
-                finish();
+        if (xmppConnectionService != null) {
+            final var intent = getIntent();
+            final var account = extractAccount(intent);
+            final String with = intent.getStringExtra(EXTRA_WITH);
+            if (account != null && with != null) {
+                xmppConnectionService.getJingleConnectionManager()
+                        .endRtpSession(account, Jid.of(with), currentSessionId());
             }
         }
+        finish();
+    }
+
+    private String currentSessionId() {
+        final var intent = getIntent();
+        final String session = intent.getStringExtra(EXTRA_SESSION_ID);
+        return session == null ? intent.getStringExtra(EXTRA_PROPOSED_SESSION_ID) : session;
+    }
+
+    private JingleRtpConnection findCurrentRtpConnection() {
+        final var existing = rtpConnectionReference == null ? null : rtpConnectionReference.get();
+        if (existing != null || xmppConnectionService == null) return existing;
+        final var account = extractAccount(getIntent());
+        final String with = getIntent().getStringExtra(EXTRA_WITH);
+        if (account == null || with == null) return null;
+        final var connection = xmppConnectionService.getJingleConnectionManager()
+                .findJingleRtpConnection(account, Jid.of(with));
+        final String session = currentSessionId();
+        if (connection != null && (session == null || session.equals(connection.getId().sessionId))) {
+            rtpConnectionReference = new WeakReference<>(connection);
+            return connection;
+        }
+        return null;
     }
 
     private void retractSessionProposal() {
@@ -348,7 +473,7 @@ public class RtpSessionActivity extends XmppActivity
         }
         xmppConnectionService
                 .getJingleConnectionManager()
-                .retractSessionProposal(account, with.asBareJid());
+                .endRtpSession(account, with, currentSessionId());
     }
 
     private void rejectCall(View view) {
@@ -713,7 +838,7 @@ public class RtpSessionActivity extends XmppActivity
         }
         // TODO apparently this method is not getting called on Android 10 when using the task
         // switcher
-        if (emptyReference(rtpConnectionReference) && xmppConnectionService != null) {
+        if (findCurrentRtpConnection() == null && xmppConnectionService != null) {
             retractSessionProposal();
         }
     }
@@ -1531,8 +1656,7 @@ public class RtpSessionActivity extends XmppActivity
     }
 
     private OngoingRtpSession requireOngoingRtpSession() {
-        final JingleRtpConnection connection =
-                this.rtpConnectionReference != null ? this.rtpConnectionReference.get() : null;
+        final JingleRtpConnection connection = findCurrentRtpConnection();
         if (connection != null) {
             return connection;
         }
@@ -1557,19 +1681,26 @@ public class RtpSessionActivity extends XmppActivity
     public void onJingleRtpConnectionUpdate(
             Account account, Jid with, final String sessionId, RtpEndUserState state) {
         Log.d(Config.LOGTAG, "onJingleRtpConnectionUpdate(" + state + ")");
+        final String expectedWith = getIntent().getStringExtra(EXTRA_WITH);
+        if (account != extractAccount(getIntent()) || expectedWith == null
+                || !Jid.of(expectedWith).asBareJid().equals(with.asBareJid())) return;
+        final String expectedSession = currentSessionId();
+        if (expectedSession != null && !expectedSession.equals(sessionId)) return;
+        final var live = xmppConnectionService.getJingleConnectionManager()
+                .findJingleRtpConnection(account, with, sessionId);
         if (END_CARD.contains(state)) {
             Log.d(Config.LOGTAG, "end card reached");
             releaseProximityWakeLock();
             runOnUiThread(
                     () -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
         }
-        if (with.isBareJid()) {
+        if (with.isBareJid() && (live == null || live.get() == null)) {
             // TODO check for ENDED
             updateRtpSessionProposalState(account, with, state);
             return;
         }
         if (emptyReference(this.rtpConnectionReference)) {
-            if (END_CARD.contains(state)) {
+            if (END_CARD.contains(state) && (live == null || live.get() == null)) {
                 Log.d(Config.LOGTAG, "not reinitializing session");
                 return;
             }
@@ -1690,7 +1821,9 @@ public class RtpSessionActivity extends XmppActivity
 
     private void resetIntent(
             final Account account, Jid with, final RtpEndUserState state, final Set<Media> media) {
+        final String session = currentSessionId();
         final Intent intent = new Intent(Intent.ACTION_VIEW);
+        if (session != null) intent.putExtra(EXTRA_PROPOSED_SESSION_ID, session);
         intent.putExtra(EXTRA_ACCOUNT, account.getJid().toString());
         if (RtpCapability.jmiSupport(account.getRoster().getContact(with))) {
             intent.putExtra(EXTRA_WITH, with.asBareJid().toString());

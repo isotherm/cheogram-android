@@ -1,10 +1,59 @@
 package eu.siacs.conversations.ui;
 
 import android.view.MenuItem;
+import android.view.Menu;
+import android.view.KeyEvent;
+import android.view.View;
+import eu.siacs.conversations.R;
+import eu.siacs.conversations.ui.util.KeypadMode;
 
 import androidx.appcompat.app.ActionBar;
 
 public abstract class ActionBarActivity extends BaseActivity {
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        super.onCreateOptionsMenu(menu);
+        if (KeypadMode.enabled(this)) {
+            menu.add(Menu.NONE, R.id.action_keypad_back, 0, R.string.keypad_back)
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (KeypadMode.enabled(this)) {
+            final int key = event.getKeyCode();
+            if (key == KeypadMode.backKey(this)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    onBackPressed();
+                }
+                return true;
+            }
+            if (key == KeypadMode.contactsKey(this)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    StartConversationActivity.launch(this);
+                }
+                return true;
+            }
+            if (key == KeypadMode.leftKey(this) || key == KeypadMode.rightKey(this)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    if (key == KeypadMode.rightKey(this)) {
+                        openOptionsMenu();
+                    } else {
+                        // Port of the LG navigation behavior, without synthetic IME key injection.
+                        final View focused = getCurrentFocus();
+                        final View next = focused == null
+                                ? getWindow().getDecorView().focusSearch(View.FOCUS_FORWARD)
+                                : focused.focusSearch(View.FOCUS_FORWARD);
+                        if (next != null) next.requestFocus();
+                    }
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
     public static void configureActionBar(ActionBar actionBar) {
         configureActionBar(actionBar, true);
     }
@@ -18,6 +67,10 @@ public abstract class ActionBarActivity extends BaseActivity {
 
     @Override
     public boolean onOptionsItemSelected(final MenuItem item) {
+        if (item.getItemId() == R.id.action_keypad_back) {
+            onBackPressed();
+            return true;
+        }
         if (item.getItemId() == android.R.id.home) {
             finish();
         }

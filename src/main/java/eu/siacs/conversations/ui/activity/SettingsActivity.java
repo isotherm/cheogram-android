@@ -2,9 +2,17 @@ package eu.siacs.conversations.ui.activity;
 
 import android.app.Notification;
 import android.os.Bundle;
+import android.view.KeyEvent;
+import android.widget.EditText;
+import android.widget.SeekBar;
+import eu.siacs.conversations.ui.util.KeypadMode;
 
 import androidx.databinding.DataBindingUtil;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.annotation.NonNull;
 
 import com.google.common.collect.ImmutableSet;
 
@@ -51,6 +59,21 @@ public class SettingsActivity extends XmppActivity {
         }
 
         final var fragmentManager = getSupportFragmentManager();
+        fragmentManager.registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentStarted(@NonNull FragmentManager fm, @NonNull Fragment fragment) {
+                if (!(fragment instanceof DialogFragment dialogFragment)
+                        || dialogFragment.getDialog() == null) return;
+                dialogFragment.getDialog().setOnKeyListener((dialog, code, event) -> {
+                    if (!KeypadMode.enabled(SettingsActivity.this)) return false;
+                    final var focus = dialogFragment.getDialog().getCurrentFocus();
+                    if (code != KeypadMode.backKey(SettingsActivity.this)
+                            && !(code == KeyEvent.KEYCODE_DPAD_LEFT && !(focus instanceof EditText))) return false;
+                    if (event.getAction() == KeyEvent.ACTION_UP) dialog.cancel();
+                    return true;
+                });
+            }
+        }, true);
         final var currentFragment = fragmentManager.findFragmentById(R.id.fragment_container);
         if (currentFragment == null) {
             fragmentManager
@@ -59,12 +82,34 @@ public class SettingsActivity extends XmppActivity {
                     .commit();
         }
         binding.materialToolbar.setNavigationOnClickListener(
-                view -> {
-                    if (fragmentManager.getBackStackEntryCount() == 0) {
-                        finish();
-                    } else {
-                        fragmentManager.popBackStack();
-                    }
-                });
+                view -> onBackPressed());
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!getSupportFragmentManager().popBackStackImmediate()) {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        final var focused = getCurrentFocus();
+        if (KeypadMode.enabled(this) && !(focused instanceof EditText)
+                && !(focused instanceof SeekBar)) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    onBackPressed();
+                }
+                return true;
+            }
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // Enter the selected settings item; leave OK/center's normal behavior intact.
+                return super.dispatchKeyEvent(new KeyEvent(event.getDownTime(), event.getEventTime(),
+                        event.getAction(), KeyEvent.KEYCODE_DPAD_CENTER, event.getRepeatCount(),
+                        event.getMetaState()));
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 }

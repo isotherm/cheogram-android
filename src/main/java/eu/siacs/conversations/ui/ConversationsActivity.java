@@ -788,6 +788,14 @@ public class ConversationsActivity extends XmppActivity
         boolean isConversationsListEmpty = xmppConnectionService.isConversationsListEmpty(ignore);
         if (isConversationsListEmpty && mRedirectInProcess.compareAndSet(false, true)) {
             final Intent intent = SignupUtils.getRedirectionIntent(this);
+            // A configured account can have no chats (especially on a voice-only handset).
+            // Signup's normal destination is this activity: restarting it with CLEAR_TASK
+            // would simply enter this branch again, flashing the screen indefinitely.
+            if (intent.getComponent() != null
+                    && ConversationsActivity.class.getName().equals(
+                            intent.getComponent().getClassName())) {
+                intent.setClass(this, StartConversationActivity.class);
+            }
             if (noAnimation) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
             }
@@ -939,6 +947,12 @@ public class ConversationsActivity extends XmppActivity
         Set<String> fromPrefs = getPreferences().getStringSet("pstn_gateways", Set.of("UPGRADE"));
         getPreferences().edit().putStringSet("pstn_gateways", pstnGateways).apply();
         pstnGateways.removeAll(fromPrefs);
+        final Set<String> gatewaysNeedingSetup = xmppConnectionService.getAccounts().stream()
+                .flatMap(a -> a.getGateways("pstn").stream())
+                .filter(c -> !c.isPhoneAccountEnabled(this))
+                .map(c -> c.getAddress().asBareJid().toString())
+                .collect(Collectors.toSet());
+        pstnGateways.retainAll(gatewaysNeedingSetup);
         if (pstnGateways.size() < 1) return false;
 
         if (fromPrefs.contains("UPGRADE")) return false;
@@ -1009,6 +1023,12 @@ public class ConversationsActivity extends XmppActivity
                     case REQUEST_MICROPHONE:
                         pendingDiallerSettingsIntent.clear();
                         diallerIntegrationFallbackInFlight = false;
+                        if (xmppConnectionService != null && xmppConnectionService.getAccounts().stream()
+                                .flatMap(a -> a.getGateways("pstn").stream())
+                                .allMatch(c -> c.isPhoneAccountEnabled(this))) {
+                            displayToast("Dialler integration is already enabled");
+                            break;
+                        }
                         Intent intent = new Intent();
                         intent.setComponent(new ComponentName("com.android.server.telecom",
                             "com.android.server.telecom.settings.EnableAccountPreferenceActivity"));

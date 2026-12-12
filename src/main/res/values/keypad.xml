@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="action_keypad_back" type="id" />
+    <string name="keypad_back">Back</string>
+    <string name="keypad_map_back">Back / third softkey</string>
+    <string name="keypad_map_speaker">Speakerphone key</string>
+    <string name="keypad_map_contacts">Address-book key</string>
+    <string name="keypad_unassigned">Not assigned</string>
+    <string name="keypad_clear_key">Clear assignment</string>
+    <string name="keypad_single_audio_route">Android reports only one audio output; switching is unavailable.</string>
+    <string name="call_audio_source">Microphone input</string>
+    <string name="call_audio_source_summary">Use Microphone if the other party hears silence. Changes apply to the next call.</string>
+    <string name="call_audio_source_next_call">Microphone input will change on your next call.</string>
+    <string-array name="call_audio_source_labels">
+        <item>Voice communication (default)</item>
+        <item>Microphone</item>
+        <item>Voice recognition</item>
+    </string-array>
+    <string-array name="call_audio_source_values">
+        <item>communication</item><item>microphone</item><item>recognition</item>
+    </string-array>
+    <string name="keypad_mode">Keypad calling mode</string>
+    <string name="keypad_mode_summary">Automatic on phones without a touchscreen or with a 12-key keyboard. Enables call keys and softkey navigation.</string>
+    <string-array name="keypad_mode_labels">
+        <item>Automatic</item><item>On</item><item>Off</item>
+    </string-array>
+    <string-array name="keypad_mode_values">
+        <item>auto</item><item>on</item><item>off</item>
+    </string-array>
+    <string name="keypad_wake">Show incoming calls from standby</string>
+    <string name="keypad_wake_summary">In keypad mode on Android 6–9, also open the incoming call screen directly. Quiet hours still apply.</string>
+    <string name="keypad_map_call">Green call key</string>
+    <string name="keypad_map_end">Red end key</string>
+    <string name="keypad_map_left">Left softkey</string>
+    <string name="keypad_map_right">Right softkey</string>
+    <string name="keypad_press_key">Press the physical key to assign. Back cancels.</string>
+    <string name="keypad_reset_key">Use standard key</string>
+    <string name="keypad_sleep_ends_call">End calls when the phone sleeps</string>
+    <string name="keypad_sleep_ends_call_summary">In keypad mode, use device sleep as a red/power-key fallback. Proximity blanking does not end calls. Disable to sleep the phone during a call.</string>
+</resources>

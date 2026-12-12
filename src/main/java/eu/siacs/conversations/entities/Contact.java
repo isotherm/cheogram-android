@@ -744,6 +744,18 @@ public class Contact implements ListItem, Blockable, MucOptions.IdentifiableUser
         return new PhoneAccountHandle(componentName, phoneAccountLabel());
     }
 
+    public boolean isPhoneAccountEnabled(final android.content.Context context) {
+        if (Build.VERSION.SDK_INT < 23) return false;
+        try {
+            final var telecom = context.getSystemService(TelecomManager.class);
+            final var registered = telecom == null ? null
+                    : telecom.getPhoneAccount(phoneAccountHandle());
+            return registered != null && registered.isEnabled();
+        } catch (final SecurityException e) {
+            return false;
+        }
+    }
+
     // This Contact is a gateway to use for voice calls, register it with OS
     public void registerAsPhoneAccount(XmppConnectionService ctx) {
         if (Build.VERSION.SDK_INT < 23) return;

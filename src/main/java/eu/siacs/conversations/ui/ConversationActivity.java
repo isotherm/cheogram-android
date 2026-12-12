@@ -10,7 +10,8 @@ public class ConversationActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        startActivity(SignupUtils.getRedirectionIntent(this));
+        final var destination = SignupUtils.getRedirectionIntent(this);
+        startActivity(destination);
         finish();
     }
 }

@@ -216,7 +216,13 @@ android {
 
             applicationId = "com.cheogram.android"
 
+            // Optional side-by-side test install, or a vendor-required package namespace.
+            if (project.hasProperty('keypadApplicationId')) {
+                applicationId = project.property('keypadApplicationId')
+            }
+
             def appName = "Cheogram"
+            if (project.hasProperty('keypadApplicationId')) appName = "Cheogram Keypad"
             resValue "string", "app_name", appName
             buildConfigField "String", "APP_NAME", "\"$appName\"";
             buildConfigField "String", "PRIVACY_POLICY", "\"https://cheogram.com/android-privacy.html\""
@@ -238,6 +244,11 @@ android {
     }
 
     sourceSets {
+        if (project.hasProperty('keypadTestsOnly')) {
+            // Keep this focused device check runnable independently of legacy screenshot
+            // and database instrumentation tests that reference removed upstream APIs.
+            androidTest.java.setIncludes(['**/Keypad*Test.java'])
+        }
         quicksyFree {
             java {
                 srcDir 'src/quicksyFree/java'
