@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.view.KeyEvent;
+
 import androidx.preference.PreferenceManager;
 
 /** Optional physical-key navigation; deliberately independent of manufacturer/model. */
@@ -25,17 +26,37 @@ public final class KeypadMode {
         return PreferenceManager.getDefaultSharedPreferences(context).getInt(preference, fallback);
     }
 
-    public static int callKey(Context context) { return key(context, CALL_KEY, KeyEvent.KEYCODE_CALL); }
-    public static int endKey(Context context) { return key(context, END_KEY, KeyEvent.KEYCODE_ENDCALL); }
-    public static int leftKey(Context context) { return key(context, LEFT_KEY, KeyEvent.KEYCODE_SOFT_LEFT); }
-    public static int rightKey(Context context) { return key(context, RIGHT_KEY, KeyEvent.KEYCODE_SOFT_RIGHT); }
-    public static int backKey(Context context) { return key(context, BACK_KEY, KeyEvent.KEYCODE_BACK); }
-    public static int speakerKey(Context context) { return key(context, SPEAKER_KEY, -1); }
-    public static int contactsKey(Context context) { return key(context, CONTACTS_KEY, -1); }
+    public static int callKey(Context context) {
+        return key(context, CALL_KEY, KeyEvent.KEYCODE_CALL);
+    }
+
+    public static int endKey(Context context) {
+        return key(context, END_KEY, KeyEvent.KEYCODE_ENDCALL);
+    }
+
+    public static int leftKey(Context context) {
+        return key(context, LEFT_KEY, KeyEvent.KEYCODE_SOFT_LEFT);
+    }
+
+    public static int rightKey(Context context) {
+        return key(context, RIGHT_KEY, KeyEvent.KEYCODE_SOFT_RIGHT);
+    }
+
+    public static int backKey(Context context) {
+        return key(context, BACK_KEY, KeyEvent.KEYCODE_BACK);
+    }
+
+    public static int speakerKey(Context context) {
+        return key(context, SPEAKER_KEY, -1);
+    }
+
+    public static int contactsKey(Context context) {
+        return key(context, CONTACTS_KEY, -1);
+    }
 
     public static boolean enabled(Context context) {
-        final String mode = PreferenceManager.getDefaultSharedPreferences(context)
-                .getString(ENABLED, "auto");
+        final String mode =
+                PreferenceManager.getDefaultSharedPreferences(context).getString(ENABLED, "auto");
         if ("on".equals(mode)) return true;
         if ("off".equals(mode)) return false;
         final Configuration configuration = context.getResources().getConfiguration();

@@ -3,7 +3,8 @@
 `master` is the local private integration branch. `origin/master` remains the
 upstream tracking reference; these local changes have not been pushed.
 
-- `keypad-upstream`: the existing cleaned-up keypad proposal, preserved unchanged.
+- The cleaned `keypad-upstream` proposal is merged into the handset branch. Its
+  commits remain in the integration history; the separate branch is redundant.
 - `feature/keypad-device-support`: the handset work, followed by removal of the
   custom dialpad. Green/red call handling, configurable softkeys, and standby
   ringing remain. Earlier dialpad code is available in this branch's history.

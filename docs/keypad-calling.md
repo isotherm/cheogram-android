@@ -9,6 +9,13 @@ The earlier dialpad implementation remains in feature-branch history.
 Device-specific key codes can be assigned under Settings → Interface. No fixed
 Grandstream softkey codes are assumed.
 
+The cleaned keypad proposal is merged into this branch. Standard Android Back
+uses its normal dispatch path; custom back keys still navigate explicitly.
+Power, sleep, and wake keys cannot be assigned as app softkeys. Ending a call
+when the device sleeps is now opt-in (default off); an existing explicit user
+preference is preserved. The shared RTP lookup/cancellation fixes and formatted
+call-key tests from the proposal are retained.
+
 The notes below describe earlier prototypes and their validation history.
 
 # Keypad calling mode

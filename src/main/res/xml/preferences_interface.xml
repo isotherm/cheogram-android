@@ -23,7 +23,7 @@
             android:summary="@string/keypad_wake_summary" />
         <SwitchPreferenceCompat
             android:key="keypad_sleep_ends_call"
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:title="@string/keypad_sleep_ends_call"
             android:summary="@string/keypad_sleep_ends_call_summary" />
         <Preference android:key="keypad_call_key" android:title="@string/keypad_map_call" />
