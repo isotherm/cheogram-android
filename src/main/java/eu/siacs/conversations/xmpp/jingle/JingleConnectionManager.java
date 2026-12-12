@@ -4,7 +4,9 @@ import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
 import android.util.Base64;
 import android.util.Log;
+
 import androidx.annotation.Nullable;
+
 import com.google.common.base.Objects;
 import com.google.common.base.Optional;
 import com.google.common.base.Preconditions;
@@ -14,9 +16,8 @@ import com.google.common.collect.Collections2;
 import com.google.common.collect.ComparisonChain;
 import com.google.common.collect.ImmutableSet;
 
-import eu.siacs.conversations.R;
-import eu.siacs.conversations.AppSettings;
 import eu.siacs.conversations.Config;
+import eu.siacs.conversations.R;
 import eu.siacs.conversations.entities.Account;
 import eu.siacs.conversations.entities.Contact;
 import eu.siacs.conversations.entities.Conversation;
@@ -39,8 +40,10 @@ import eu.siacs.conversations.xmpp.jingle.stanzas.Reason;
 import eu.siacs.conversations.xmpp.jingle.stanzas.RtpDescription;
 import eu.siacs.conversations.xmpp.jingle.transports.InbandBytestreamsTransport;
 import eu.siacs.conversations.xmpp.jingle.transports.Transport;
+
 import im.conversations.android.xmpp.model.jingle.Jingle;
 import im.conversations.android.xmpp.model.stanza.Iq;
+
 import java.lang.ref.WeakReference;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -253,7 +256,9 @@ public class JingleConnectionManager extends AbstractConnectionManager {
     }
 
     private boolean isWithStrangerAndStrangerNotificationsAreOff(final Account account, Jid with) {
-        final var ringFromStrangers = mXmppConnectionService.getBooleanPreference("ring_from_strangers", R.bool.notifications_from_strangers);
+        final var ringFromStrangers =
+                mXmppConnectionService.getBooleanPreference(
+                        "ring_from_strangers", R.bool.notifications_from_strangers);
         if (ringFromStrangers) return false;
         final var conversation = mXmppConnectionService.findOrCreateConversation(account, with, false, true);
         return conversation.isWithStranger();
@@ -713,13 +718,14 @@ public class JingleConnectionManager extends AbstractConnectionManager {
         // same lock. Cancellation must not land in between those two operations.
         synchronized (this.rtpSessionProposals) {
             final var connection = findJingleRtpConnection(account, with);
-            if (connection != null && (sessionId == null
-                    || sessionId.equals(connection.getId().sessionId))) {
+            if (connection != null
+                    && (sessionId == null || sessionId.equals(connection.getId().sessionId))) {
                 active = connection;
             } else {
                 RtpSessionProposal matching = null;
                 for (final var proposal : this.rtpSessionProposals.keySet()) {
-                    if (proposal.account == account && proposal.with.equals(with.asBareJid())
+                    if (proposal.account == account
+                            && proposal.with.equals(with.asBareJid())
                             && (sessionId == null || sessionId.equals(proposal.sessionId))) {
                         matching = proposal;
                         break;
@@ -1008,8 +1014,10 @@ public class JingleConnectionManager extends AbstractConnectionManager {
                     continue;
                 }
                 final var id = rtpConnection.getId();
-                if (id.account == account && (with.isBareJid()
-                        ? id.with.asBareJid().equals(with) : id.with.equals(with))) {
+                if (id.account == account
+                        && (with.isBareJid()
+                                ? id.with.asBareJid().equals(with)
+                                : id.with.equals(with))) {
                     return rtpConnection;
                 }
             }

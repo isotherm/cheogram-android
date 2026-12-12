@@ -1,13 +1,14 @@
 package eu.siacs.conversations.ui;
 
-import android.view.MenuItem;
-import android.view.Menu;
 import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
-import eu.siacs.conversations.R;
-import eu.siacs.conversations.ui.util.KeypadMode;
 
 import androidx.appcompat.app.ActionBar;
+
+import eu.siacs.conversations.R;
+import eu.siacs.conversations.ui.util.KeypadMode;
 
 public abstract class ActionBarActivity extends BaseActivity {
     @Override
@@ -24,7 +25,7 @@ public abstract class ActionBarActivity extends BaseActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeypadMode.enabled(this)) {
             final int key = event.getKeyCode();
-            if (key == KeypadMode.backKey(this)) {
+            if (key == KeypadMode.backKey(this) && key != KeyEvent.KEYCODE_BACK) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     onBackPressed();
                 }
@@ -41,11 +42,12 @@ public abstract class ActionBarActivity extends BaseActivity {
                     if (key == KeypadMode.rightKey(this)) {
                         openOptionsMenu();
                     } else {
-                        // Port of the LG navigation behavior, without synthetic IME key injection.
+                        // Advance focus without injecting synthetic input events.
                         final View focused = getCurrentFocus();
-                        final View next = focused == null
-                                ? getWindow().getDecorView().focusSearch(View.FOCUS_FORWARD)
-                                : focused.focusSearch(View.FOCUS_FORWARD);
+                        final View next =
+                                focused == null
+                                        ? getWindow().getDecorView().focusSearch(View.FOCUS_FORWARD)
+                                        : focused.focusSearch(View.FOCUS_FORWARD);
                         if (next != null) next.requestFocus();
                     }
                 }
@@ -54,6 +56,7 @@ public abstract class ActionBarActivity extends BaseActivity {
         }
         return super.dispatchKeyEvent(event);
     }
+
     public static void configureActionBar(ActionBar actionBar) {
         configureActionBar(actionBar, true);
     }
