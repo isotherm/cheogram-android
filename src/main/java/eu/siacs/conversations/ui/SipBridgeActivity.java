@@ -14,12 +14,9 @@ public class SipBridgeActivity extends XmppActivity {
     public static final String ACCOUNT_UUID="bridge_account_uuid";
     private ActivitySipBridgeBinding binding;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final java.util.Map<Account,TextView> details=new java.util.LinkedHashMap<>();
+    private final java.util.Map<Account,android.view.View> details=new java.util.LinkedHashMap<>();
     private final Runnable refresh=new Runnable(){public void run(){
-        for(var entry:details.entrySet()) {
-            String next=description(entry.getKey());
-            if(!next.contentEquals(entry.getValue().getText()))entry.getValue().setText(next);
-        }
+        for(var entry:details.entrySet())updateRow(entry.getKey(),entry.getValue());
         handler.postDelayed(this,2000);
     }};
     @Override protected void onCreate(Bundle state) {
@@ -30,9 +27,15 @@ public class SipBridgeActivity extends XmppActivity {
         configureActionBar(getSupportActionBar());
         handler.post(refresh);
     }
-    private String description(Account account) {
-        if(!SipBridge.enabled(account))return getString(eu.siacs.conversations.R.string.sip_bridge_disabled);
-        return getString(eu.siacs.conversations.R.string.sip_bridge_details,SipBridge.HOST,SipBridge.port(account))+"\n"+SipBridge.status(account);
+    private void updateRow(Account account,android.view.View row) {
+        final boolean enabled=SipBridge.enabled(account);
+        row.findViewById(R.id.bridge_endpoint_row).setVisibility(enabled?android.view.View.VISIBLE:android.view.View.GONE);
+        TextView endpoint=row.findViewById(R.id.bridge_endpoint);
+        String address=getString(R.string.sip_bridge_details,SipBridge.HOST,SipBridge.port(account));
+        if(!address.contentEquals(endpoint.getText()))endpoint.setText(address);
+        TextView info=row.findViewById(R.id.bridge_details);
+        String status=enabled?SipBridge.status(account):getString(R.string.sip_bridge_disabled);
+        if(!status.contentEquals(info.getText()))info.setText(status);
     }
     @Override protected void onBackendConnected(){render();}
     private void render(){
@@ -45,14 +48,21 @@ public class SipBridgeActivity extends XmppActivity {
             title.setText(account.getJid().asBareJid().toString());
             MaterialSwitch enabled=row.findViewById(R.id.bridge_enabled);
             enabled.setChecked(SipBridge.enabled(account));
-            TextView info=row.findViewById(R.id.bridge_details);
-            info.setText(description(account));details.put(account,info);
+            details.put(account,row);
+            updateRow(account,row);
+            row.findViewById(R.id.bridge_copy).setOnClickListener(v->{
+                if(SipBridge.enabled(account)&&SipBridge.port(account)>0
+                        &&copyTextToClipboard(SipBridge.HOST+":"+SipBridge.port(account),R.string.sip_bridge_title)
+                        &&android.os.Build.VERSION.SDK_INT<33) {
+                    Toast.makeText(this,R.string.sip_bridge_copied,Toast.LENGTH_SHORT).show();
+                }
+            });
             binding.accounts.addView(row);
             enabled.setOnClickListener(v->{
                 if(!xmppConnectionService.setSipBridgeEnabled(account,enabled.isChecked())) {
                     enabled.setChecked(SipBridge.enabled(account));Toast.makeText(this,eu.siacs.conversations.R.string.sip_bridge_save_failed,Toast.LENGTH_LONG).show();
                 }
-                info.setText(description(account));
+                updateRow(account,row);
             });
         }
     }

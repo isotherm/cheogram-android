@@ -23,6 +23,29 @@
             android:layout_marginTop="8dp"
             android:minHeight="48dp"
             android:text="@string/sip_bridge_enable" />
+        <LinearLayout
+            android:id="@+id/bridge_endpoint_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/bridge_endpoint"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="?textAppearanceBodyMedium"
+                android:textColor="?colorOnSurfaceVariant"
+                android:textIsSelectable="true" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bridge_copy"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:contentDescription="@string/copy_to_clipboard"
+                android:text="@string/sip_bridge_copy" />
+        </LinearLayout>
         <TextView
             android:id="@+id/bridge_details"
             android:layout_width="match_parent"

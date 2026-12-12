@@ -4,4 +4,6 @@
     <string name="sip_bridge_disabled">Use a local SIP dialer for calls.</string>
     <string name="sip_bridge_details">%1$s:%2$d · UDP</string>
     <string name="sip_bridge_save_failed">Could not save bridge settings</string>
+    <string name="sip_bridge_copy">Copy</string>
+    <string name="sip_bridge_copied">Copied SIP address</string>
 </resources>
