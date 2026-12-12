@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="@string/keypad_mode">
+        <ListPreference
+            android:key="call_audio_source"
+            android:defaultValue="communication"
+            android:entries="@array/call_audio_source_labels"
+            android:entryValues="@array/call_audio_source_values"
+            android:title="@string/call_audio_source"
+            android:summary="@string/call_audio_source_summary" />
+        <ListPreference
+            android:key="keypad_calling_mode"
+            android:defaultValue="auto"
+            android:entries="@array/keypad_mode_labels"
+            android:entryValues="@array/keypad_mode_values"
+            android:title="@string/keypad_mode"
+            android:summary="@string/keypad_mode_summary" />
+        <SwitchPreferenceCompat
+            android:key="keypad_wake_incoming"
+            android:defaultValue="true"
+            android:title="@string/keypad_wake"
+            android:summary="@string/keypad_wake_summary" />
+        <SwitchPreferenceCompat
+            android:key="keypad_sleep_ends_call"
+            android:defaultValue="true"
+            android:title="@string/keypad_sleep_ends_call"
+            android:summary="@string/keypad_sleep_ends_call_summary" />
+        <Preference android:key="keypad_call_key" android:title="@string/keypad_map_call" />
+        <Preference android:key="keypad_end_key" android:title="@string/keypad_map_end" />
+        <Preference android:key="keypad_left_key" android:title="@string/keypad_map_left" />
+        <Preference android:key="keypad_right_key" android:title="@string/keypad_map_right" />
+        <Preference android:key="keypad_back_key" android:title="@string/keypad_map_back" />
+        <Preference android:key="keypad_speaker_key" android:title="@string/keypad_map_speaker" />
+        <Preference android:key="keypad_contacts_key" android:title="@string/keypad_map_contacts" />
+    </PreferenceCategory>
     <PreferenceCategory android:title="Theme">
         <SwitchPreferenceCompat
             android:icon="@drawable/ic_palette_24dp"

@@ -45,6 +45,8 @@ import org.webrtc.SdpObserver;
 import org.webrtc.SessionDescription;
 import org.webrtc.VideoTrack;
 import org.webrtc.audio.JavaAudioDeviceModule;
+import android.media.MediaRecorder;
+import androidx.preference.PreferenceManager;
 
 import java.util.Collection;
 import java.util.LinkedList;
@@ -114,6 +116,57 @@ public class WebRTCWrapper {
     private final AtomicBoolean readyToReceivedIceCandidates = new AtomicBoolean(false);
     private final Queue<IceCandidate> iceCandidates = new LinkedList<>();
     private TrackWrapper<AudioTrack> localAudioTrack = null;
+    private long lastMicrophoneDiagnostic;
+    private int microphonePeak;
+    private long microphoneSampleCount;
+    private final android.os.Handler audioDiagnosticHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable audioDiagnosticTask = new Runnable() {
+        @Override
+        public void run() {
+            synchronized (WebRTCWrapper.this) {
+                if (peerConnection == null) return;
+                peerConnection.getStats(report -> {
+                    for (final var stat : report.getStatsMap().values()) {
+                        final var values = stat.getMembers();
+                        if (!"audio".equals(values.get("kind"))
+                                && !"audio".equals(values.get("mediaType"))) continue;
+                        if (!Set.of("media-source", "outbound-rtp", "inbound-rtp", "remote-inbound-rtp")
+                                .contains(stat.getType())) continue;
+                        final StringBuilder line = new StringBuilder("call audio stats ")
+                                .append(stat.getType());
+                        for (final String key : List.of("audioLevel", "totalAudioEnergy",
+                                "totalSamplesDuration", "packetsSent", "bytesSent",
+                                "packetsLost", "roundTripTime", "packetsReceived", "jitter", "concealedSamples", "concealmentEvents", "jitterBufferDelay", "jitterBufferEmittedCount")) {
+                            if (values.containsKey(key)) line.append(' ').append(key)
+                                    .append('=').append(values.get(key));
+                        }
+                        Log.d(Config.LOGTAG, line.toString());
+                    }
+                });
+                audioDiagnosticHandler.postDelayed(this, 5000);
+            }
+        }
+    };
+
+    // Only aggregate levels are logged; sample bytes are never retained or written.
+    private void inspectMicrophone(final JavaAudioDeviceModule.AudioSamples samples) {
+        if (samples.getAudioFormat() != android.media.AudioFormat.ENCODING_PCM_16BIT) return;
+        final byte[] data = samples.getData();
+        for (int i = 0; i + 1 < data.length; i += 2) {
+            final int sample = (short) ((data[i] & 255) | (data[i + 1] << 8));
+            microphonePeak = Math.max(microphonePeak, Math.abs(sample));
+            microphoneSampleCount++;
+        }
+        final long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastMicrophoneDiagnostic >= 5000) {
+            Log.d(Config.LOGTAG, "call microphone capture peak=" + microphonePeak
+                    + " samples=" + microphoneSampleCount + " rate=" + samples.getSampleRate());
+            microphonePeak = 0;
+            microphoneSampleCount = 0;
+            lastMicrophoneDiagnostic = now;
+        }
+    }
     private TrackWrapper<VideoTrack> localVideoTrack = null;
     private VideoTrack remoteVideoTrack = null;
 
@@ -292,19 +345,23 @@ public class WebRTCWrapper {
                 String.format(
                         "setUseHardwareAcousticEchoCanceler(%s) model=%s",
                         setUseHardwareAcousticEchoCanceler, Build.MODEL));
-        this.peerConnectionFactory =
-                PeerConnectionFactory.builder()
-                        .setVideoDecoderFactory(
-                                new DefaultVideoDecoderFactory(eglBase.getEglBaseContext()))
-                        .setVideoEncoderFactory(
-                                new DefaultVideoEncoderFactory(
-                                        eglBase.getEglBaseContext(), true, true))
-                        .setAudioDeviceModule(
-                                JavaAudioDeviceModule.builder(requireContext())
-                                        .setUseHardwareAcousticEchoCanceler(
-                                                setUseHardwareAcousticEchoCanceler)
-                                        .createAudioDeviceModule())
-                        .createPeerConnectionFactory();
+        final String inputPreference = PreferenceManager.getDefaultSharedPreferences(requireContext())
+                .getString("call_audio_source", "communication");
+        final int audioSource = switch (inputPreference) {
+            case "microphone" -> MediaRecorder.AudioSource.MIC;
+            case "recognition" -> MediaRecorder.AudioSource.VOICE_RECOGNITION;
+            default -> MediaRecorder.AudioSource.VOICE_COMMUNICATION;
+        };
+        Log.d(Config.LOGTAG, "call microphone source=" + audioSource);
+        final JavaAudioDeviceModule.Builder audioModuleBuilder = JavaAudioDeviceModule.builder(requireContext())
+                .setAudioSource(audioSource)
+                .setSamplesReadyCallback(eu.siacs.conversations.BuildConfig.DEBUG ? this::inspectMicrophone : null)
+                .setUseHardwareAcousticEchoCanceler(setUseHardwareAcousticEchoCanceler);
+        this.peerConnectionFactory = PeerConnectionFactory.builder()
+                .setVideoDecoderFactory(new DefaultVideoDecoderFactory(eglBase.getEglBaseContext()))
+                .setVideoEncoderFactory(new DefaultVideoEncoderFactory(eglBase.getEglBaseContext(), true, true))
+                .setAudioDeviceModule(audioModuleBuilder.createAudioDeviceModule())
+                .createPeerConnectionFactory();
 
         final PeerConnection.RTCConfiguration rtcConfig = buildConfiguration(iceServers, trickle);
         final PeerConnection peerConnection =
@@ -325,6 +382,9 @@ public class WebRTCWrapper {
         peerConnection.setAudioRecording(true);
 
         this.peerConnection = peerConnection;
+        if (eu.siacs.conversations.BuildConfig.DEBUG) {
+            audioDiagnosticHandler.postDelayed(audioDiagnosticTask, 5000);
+        }
     }
 
     private VideoSourceWrapper initializeVideoSourceWrapper() {
@@ -476,6 +536,7 @@ public class WebRTCWrapper {
     }
 
     synchronized void close() {
+        audioDiagnosticHandler.removeCallbacks(audioDiagnosticTask);
         final PeerConnection peerConnection = this.peerConnection;
         final PeerConnectionFactory peerConnectionFactory = this.peerConnectionFactory;
         final VideoSourceWrapper videoSourceWrapper = this.videoSourceWrapper;

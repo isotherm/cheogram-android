@@ -706,6 +706,35 @@ public class JingleConnectionManager extends AbstractConnectionManager {
         }
     }
 
+    /** Cancel the identified call across the proposal -> live-session transition. */
+    public boolean endRtpSession(final Account account, final Jid with, final String sessionId) {
+        final JingleRtpConnection active;
+        // The proceed handler removes the proposal and installs the connection under this
+        // same lock. Cancellation must not land in between those two operations.
+        synchronized (this.rtpSessionProposals) {
+            final var connection = findJingleRtpConnection(account, with);
+            if (connection != null && (sessionId == null
+                    || sessionId.equals(connection.getId().sessionId))) {
+                active = connection;
+            } else {
+                RtpSessionProposal matching = null;
+                for (final var proposal : this.rtpSessionProposals.keySet()) {
+                    if (proposal.account == account && proposal.with.equals(with.asBareJid())
+                            && (sessionId == null || sessionId.equals(proposal.sessionId))) {
+                        matching = proposal;
+                        break;
+                    }
+                }
+                if (matching == null) return false;
+                retractSessionProposal(matching, false);
+                return true;
+            }
+        }
+        // Avoid acquiring the connection's monitor while holding the proposal lock.
+        active.endCall();
+        return true;
+    }
+
     private void retractSessionProposal(final RtpSessionProposal rtpSessionProposal) {
         retractSessionProposal(rtpSessionProposal, true);
     }
@@ -979,7 +1008,8 @@ public class JingleConnectionManager extends AbstractConnectionManager {
                     continue;
                 }
                 final var id = rtpConnection.getId();
-                if (id.account == account && account.getJid().equals(with)) {
+                if (id.account == account && (with.isBareJid()
+                        ? id.with.asBareJid().equals(with) : id.with.equals(with))) {
                     return rtpConnection;
                 }
             }

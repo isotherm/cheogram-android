@@ -68,6 +68,7 @@ import eu.siacs.conversations.entities.Reaction;
 import eu.siacs.conversations.entities.MucOptions;
 import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.ui.ConversationsActivity;
+import eu.siacs.conversations.ui.util.KeypadMode;
 import eu.siacs.conversations.ui.EditAccountActivity;
 import eu.siacs.conversations.ui.RtpSessionActivity;
 import eu.siacs.conversations.ui.TimePreference;
@@ -873,6 +874,20 @@ public class NotificationService {
                         .build();
         notification.flags = notification.flags | Notification.FLAG_INSISTENT;
         notify(INCOMING_CALL_NOTIFICATION_ID, notification);
+        // Older feature-phone builds sometimes ignore notification full-screen intents.
+        // Retain the notification and only supplement its presentation on pre-Q Android,
+        // where background activity starts are permitted. Never bypass quiet hours.
+        if (!onlyAlertOnce && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && KeypadMode.enabled(mXmppConnectionService)
+                && PreferenceManager.getDefaultSharedPreferences(mXmppConnectionService)
+                        .getBoolean(KeypadMode.WAKE_INCOMING, true)) {
+            fullScreenIntent.setAction(Intent.ACTION_VIEW);
+            try {
+                mXmppConnectionService.startActivity(fullScreenIntent);
+            } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                Log.w(Config.LOGTAG, "keypad incoming call screen unavailable; notification retained", e);
+            }
+        }
     }
 
     public Notification getOngoingCallNotification(

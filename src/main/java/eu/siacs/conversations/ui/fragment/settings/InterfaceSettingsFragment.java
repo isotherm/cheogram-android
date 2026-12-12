@@ -2,6 +2,9 @@ package eu.siacs.conversations.ui.fragment.settings;
 
 import android.os.Bundle;
 import android.os.Build;
+import android.view.KeyEvent;
+import androidx.appcompat.app.AlertDialog;
+import eu.siacs.conversations.ui.util.KeypadMode;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +23,13 @@ public class InterfaceSettingsFragment extends XmppPreferenceFragment {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_interface, rootKey);
+        setupKeyMapping(KeypadMode.CALL_KEY, KeyEvent.KEYCODE_CALL);
+        setupKeyMapping(KeypadMode.END_KEY, KeyEvent.KEYCODE_ENDCALL);
+        setupKeyMapping(KeypadMode.LEFT_KEY, KeyEvent.KEYCODE_SOFT_LEFT);
+        setupKeyMapping(KeypadMode.RIGHT_KEY, KeyEvent.KEYCODE_SOFT_RIGHT);
+        setupKeyMapping(KeypadMode.BACK_KEY, KeyEvent.KEYCODE_BACK);
+        setupKeyMapping(KeypadMode.SPEAKER_KEY, -1);
+        setupKeyMapping(KeypadMode.CONTACTS_KEY, -1);
         final var themePreference = findPreference("theme");
         final var dynamicColors = findPreference("dynamic_colors");
         if (themePreference == null || dynamicColors == null) {
@@ -40,6 +50,40 @@ public class InterfaceSettingsFragment extends XmppPreferenceFragment {
                     requireSettingsActivity().setDynamicColors(Boolean.TRUE.equals(newValue));
                     return true;
                 });
+    }
+
+    private void setupKeyMapping(String key, int fallback) {
+        final var preference = findPreference(key);
+        final int assigned = KeypadMode.key(requireContext(), key, fallback);
+        preference.setSummary(assigned < 0 ? getString(R.string.keypad_unassigned)
+                : KeyEvent.keyCodeToString(assigned));
+        preference.setOnPreferenceClickListener(p -> {
+            final var dialog = new AlertDialog.Builder(requireContext())
+                    .setTitle(p.getTitle()).setMessage(R.string.keypad_press_key)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setNeutralButton(fallback < 0 ? R.string.keypad_clear_key : R.string.keypad_reset_key, (d, which) -> {
+                        getPreferenceManager().getSharedPreferences().edit().remove(key).apply();
+                        p.setSummary(fallback < 0 ? getString(R.string.keypad_unassigned)
+                                : KeyEvent.keyCodeToString(fallback));
+                    }).create();
+            dialog.setOnKeyListener((d, code, event) -> {
+                if (code == KeyEvent.KEYCODE_BACK) return false;
+                if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) return false;
+                if (KeypadMode.digit(code) != null || code == KeyEvent.KEYCODE_UNKNOWN
+                        || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                        || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    return true;
+                }
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    getPreferenceManager().getSharedPreferences().edit().putInt(key, code).apply();
+                    p.setSummary(KeyEvent.keyCodeToString(code));
+                    d.dismiss();
+                }
+                return true;
+            });
+            dialog.show();
+            return true;
+        });
     }
 
     protected void updateCustomVisibility(boolean custom) {
@@ -67,6 +111,10 @@ public class InterfaceSettingsFragment extends XmppPreferenceFragment {
     @Override
     protected void onSharedPreferenceChanged(@NonNull String key) {
         super.onSharedPreferenceChanged(key);
+        if (key.equals("call_audio_source")) {
+            android.widget.Toast.makeText(requireContext(), R.string.call_audio_source_next_call,
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
         if (key.equals(AppSettings.ALLOW_SCREENSHOTS)) {
             SettingsUtils.applyScreenshotSetting(requireActivity());
         }
